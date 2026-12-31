@@ -510,12 +510,33 @@
       background: var(--panel-2);
       border: 1px solid var(--border);
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      font-size: 14px;
+      gap: 2px;
+      font-size: 13px;
       font-weight: 800;
       color: var(--text);
+      position: relative;
+      overflow: hidden;
       transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+    }
+
+    .reflex-chip-dur {
+      font-size: 9px;
+      font-weight: 700;
+      opacity: 0.78;
+      line-height: 1;
+    }
+
+    .reflex-hold-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 4px;
+      width: 0%;
+      background: var(--ok);
+      transition: width 0.06s linear;
     }
 
     .reflex-chip.current {
@@ -1302,6 +1323,12 @@
         showHint: true,
         targetNoteId: null,
         targetMidi: null,
+        targetDur: 1,
+        requiredHoldMs: 140,
+        holdAccumMs: 0,
+        holdLastTick: 0,
+        holdRafId: null,
+        holdingTarget: false,
         shownAt: 0,
         times: [],
         streak: 0,
@@ -1452,7 +1479,7 @@
           updateRangeCalUI();
         }
         if (!fromPlayback && reflexState.active && reflexState.targetNoteId) {
-          handleReflexPress(noteId);
+          handleReflexRelease(noteId);
         }
         updateActiveDisplay();
       }
@@ -2198,6 +2225,9 @@
         const startIdx = Math.max(0, reflexState.index - 1);
         const chips = [];
         for (let i = startIdx; i < visibleCount; i++) {
+          const item = list[i];
+          const noteLabel = typeof item === 'string' ? item : item.note;
+          const durVal = typeof item === 'string' ? 1 : item.dur;
           const cls = ['reflex-chip'];
           if (i < reflexState.index) cls.push('done');
           else if (i === reflexState.index) {
@@ -2205,11 +2235,89 @@
             if (reflexState.lastStatus === 'hit') cls.push('hit');
             if (reflexState.lastStatus === 'miss') cls.push('miss');
           }
-          chips.push(`<div class="${cls.join(' ')}">${list[i]}</div>`);
+          const pct = (i === reflexState.index && reflexState.requiredHoldMs > 0)
+            ? Math.min(100, Math.round((reflexState.holdAccumMs / reflexState.requiredHoldMs) * 100))
+            : 0;
+          const durText = durVal !== 1 ? `<span class="reflex-chip-dur">${durVal}×</span>` : '';
+          chips.push(`<div class="${cls.join(' ')}"><span>${noteLabel}</span>${durText}<div class="reflex-hold-bar" style="width:${pct}%;"></div></div>`);
         }
         reflexRibbonTrack.innerHTML = chips.join('');
         const shift = (reflexState.index - startIdx) * 86;
         reflexRibbonTrack.style.transform = `translateX(${-shift}px)`;
+      }
+
+      function stopReflexHoldLoop() {
+        if (reflexState.holdRafId) {
+          cancelAnimationFrame(reflexState.holdRafId);
+          reflexState.holdRafId = null;
+        }
+        reflexState.holdingTarget = false;
+      }
+
+      function completeReflexTarget(noteId) {
+        stopReflexHoldLoop();
+        const dt = Math.round(performance.now() - reflexState.shownAt);
+        reflexState.times.push(dt);
+        reflexState.score += 1;
+        reflexState.streak += 1;
+        reflexState.lastStatus = 'hit';
+        reflexLastEl.textContent = `${dt} ms`;
+        if (reflexState.bestMs === null || dt < reflexState.bestMs) {
+          reflexState.bestMs = dt;
+          try { localStorage.setItem(REFLEX_BEST_KEY, String(dt)); } catch (_) {}
+        }
+        reflexTargetEl.classList.remove('miss');
+        reflexTargetEl.classList.add('hit');
+        reflexFeedbackEl.textContent = `Találat! ${noteId} (${dt} ms, tartás: ${Math.round(reflexState.holdAccumMs)} ms)`;
+        clearReflexHint();
+        updateReflexStats();
+        renderReflexRibbon();
+
+        reflexState.index += 1;
+        reflexState.nextTimer = setTimeout(() => {
+          reflexState.nextTimer = null;
+          reflexState.lastStatus = '';
+          reflexState.holdAccumMs = 0;
+          pickNextReflexNote();
+        }, 140);
+      }
+
+      function reflexHoldTick() {
+        if (!reflexState.active || !reflexState.holdingTarget || reflexState.nextTimer) {
+          reflexState.holdRafId = null;
+          return;
+        }
+        const now = performance.now();
+        const delta = Math.min(120, Math.max(0, now - reflexState.holdLastTick));
+        reflexState.holdLastTick = now;
+        reflexState.holdAccumMs += delta;
+
+        // Small forgiving tolerance (~82% of required short tap)
+        const threshold = reflexState.requiredHoldMs * 0.82;
+        const pct = Math.min(100, Math.round((reflexState.holdAccumMs / reflexState.requiredHoldMs) * 100));
+        const currentChip = reflexRibbonTrack ? reflexRibbonTrack.querySelector('.reflex-chip.current .reflex-hold-bar') : null;
+        if (currentChip) currentChip.style.width = `${pct}%`;
+
+        if (reflexState.holdAccumMs >= threshold) {
+          completeReflexTarget(reflexState.targetNoteId);
+          return;
+        }
+        reflexState.holdRafId = requestAnimationFrame(reflexHoldTick);
+      }
+
+      function handleReflexRelease(noteId) {
+        if (!reflexState.active || !reflexState.targetNoteId) return;
+        const relNorm = String(noteId).toUpperCase();
+        const targetNorm = String(reflexState.targetNoteId).toUpperCase();
+        if (relNorm !== targetNorm) return;
+        const threshold = reflexState.requiredHoldMs * 0.82;
+        if (reflexState.holdAccumMs >= threshold && !reflexState.nextTimer) {
+          completeReflexTarget(targetNorm);
+        } else {
+          stopReflexHoldLoop();
+          reflexState.holdAccumMs = 0;
+          renderReflexRibbon();
+        }
       }
 
       function getReflexPool() {
@@ -2231,14 +2339,24 @@
 
       function ensureEndlessQueue(minAhead = 14) {
         const pool = getReflexPool();
+        const durs = [0.5, 1, 1, 2];
         while (reflexState.queue.length < reflexState.index + minAhead) {
-          let next = pool[Math.floor(Math.random() * pool.length)];
-          const prev = reflexState.queue[reflexState.queue.length - 1];
-          if (pool.length > 1 && next === prev) {
-            next = pool[(pool.indexOf(next) + 1) % pool.length];
+          let nextNote = pool[Math.floor(Math.random() * pool.length)];
+          const prevItem = reflexState.queue[reflexState.queue.length - 1];
+          const prevNote = prevItem ? (typeof prevItem === 'string' ? prevItem : prevItem.note) : null;
+          if (pool.length > 1 && nextNote === prevNote) {
+            nextNote = pool[(pool.indexOf(nextNote) + 1) % pool.length];
           }
-          reflexState.queue.push(next);
+          const dur = durs[Math.floor(Math.random() * durs.length)];
+          reflexState.queue.push({ note: nextNote, dur });
         }
+      }
+
+      function computeRequiredHoldMs(dur) {
+        // Short, forgiving tap requirement with a small tolerance so long sheet notes don't force long holds
+        const beatMs = 60000 / Math.max(40, state.bpm || 100);
+        const scaled = beatMs * Math.min(1.5, Math.max(0.25, dur || 1)) * 0.28;
+        return Math.round(Math.min(260, Math.max(110, scaled)));
       }
 
       function buildSongReflexQueue(songId) {
@@ -2247,14 +2365,23 @@
         const notes = song.notes
           .trim()
           .split(/\s+/)
-          .map(tok => parseToken(tok).note.toUpperCase())
-          .filter(n => n !== '-' && n !== '.' && noteToMidi(n) !== null);
+          .map(tok => {
+            const parsed = parseToken(tok);
+            return { note: parsed.note.toUpperCase(), dur: parsed.dur };
+          })
+          .filter(item => item.note !== '-' && item.note !== '.' && noteToMidi(item.note) !== null);
         return { title: song.title, notes };
       }
 
-      function showReflexStep(noteId, previewAudio = false) {
+      function showReflexStep(item, previewAudio = false) {
+        const noteId = typeof item === 'string' ? item : item.note;
+        const dur = typeof item === 'string' ? 1 : (item.dur || 1);
+        stopReflexHoldLoop();
+        reflexState.holdAccumMs = 0;
         reflexState.targetNoteId = noteId;
         reflexState.targetMidi = noteToMidi(noteId);
+        reflexState.targetDur = dur;
+        reflexState.requiredHoldMs = computeRequiredHoldMs(dur);
         reflexState.shownAt = performance.now();
         reflexTargetEl.classList.remove('hit', 'miss');
         if (reflexState.lastStatus === 'miss') reflexTargetEl.classList.add('miss');
@@ -2318,29 +2445,14 @@
         const pressedNorm = String(noteId).toUpperCase();
         const targetNorm = String(reflexState.targetNoteId || '').toUpperCase();
         if (pressedNorm === targetNorm) {
-          const dt = Math.round(performance.now() - reflexState.shownAt);
-          reflexState.times.push(dt);
-          reflexState.score += 1;
-          reflexState.streak += 1;
-          reflexState.lastStatus = 'hit';
-          reflexLastEl.textContent = `${dt} ms`;
-          if (reflexState.bestMs === null || dt < reflexState.bestMs) {
-            reflexState.bestMs = dt;
-            try { localStorage.setItem(REFLEX_BEST_KEY, String(dt)); } catch (_) {}
-          }
+          reflexState.holdingTarget = true;
+          reflexState.holdLastTick = performance.now();
+          reflexState.lastStatus = '';
           reflexTargetEl.classList.remove('miss');
-          reflexTargetEl.classList.add('hit');
-          reflexFeedbackEl.textContent = `Találat! ${pressedNorm} (${dt} ms)`;
-          clearReflexHint();
-          updateReflexStats();
-          renderReflexRibbon();
-
-          reflexState.index += 1;
-          reflexState.nextTimer = setTimeout(() => {
-            reflexState.nextTimer = null;
-            reflexState.lastStatus = '';
-            pickNextReflexNote();
-          }, 160);
+          reflexFeedbackEl.textContent = `Tartsd egy pillanatig (${targetNorm})…`;
+          if (!reflexState.holdRafId) {
+            reflexState.holdRafId = requestAnimationFrame(reflexHoldTick);
+          }
         } else {
           reflexState.errors += 1;
           reflexState.lastStatus = 'miss';
@@ -2376,6 +2488,8 @@
 
       function stopReflex() {
         reflexState.active = false;
+        stopReflexHoldLoop();
+        reflexState.holdAccumMs = 0;
         if (reflexState.nextTimer) {
           clearTimeout(reflexState.nextTimer);
           reflexState.nextTimer = null;
@@ -2602,6 +2716,7 @@
           }
         } else {
           if (el) el.classList.remove('active');
+          if (reflexState.active && noteId) handleReflexRelease(noteId);
           updateActiveDisplay();
         }
       }
