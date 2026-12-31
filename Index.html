@@ -1479,7 +1479,7 @@
           updateRangeCalUI();
         }
         if (!fromPlayback && reflexState.active && reflexState.targetNoteId) {
-          handleReflexRelease(noteId);
+          handleReflexPress(noteId);
         }
         updateActiveDisplay();
       }
@@ -2293,7 +2293,7 @@
         reflexState.holdAccumMs += delta;
 
         // Small forgiving tolerance (~82% of required short tap)
-        const threshold = reflexState.requiredHoldMs * 0.82;
+        const threshold = Math.max(70, reflexState.requiredHoldMs * 0.55);
         const pct = Math.min(100, Math.round((reflexState.holdAccumMs / reflexState.requiredHoldMs) * 100));
         const currentChip = reflexRibbonTrack ? reflexRibbonTrack.querySelector('.reflex-chip.current .reflex-hold-bar') : null;
         if (currentChip) currentChip.style.width = `${pct}%`;
@@ -2310,7 +2310,7 @@
         const relNorm = String(noteId).toUpperCase();
         const targetNorm = String(reflexState.targetNoteId).toUpperCase();
         if (relNorm !== targetNorm) return;
-        const threshold = reflexState.requiredHoldMs * 0.82;
+        const threshold = Math.max(70, reflexState.requiredHoldMs * 0.55);
         if (reflexState.holdAccumMs >= threshold && !reflexState.nextTimer) {
           completeReflexTarget(targetNorm);
         } else {
@@ -2453,6 +2453,15 @@
           if (!reflexState.holdRafId) {
             reflexState.holdRafId = requestAnimationFrame(reflexHoldTick);
           }
+          // Short tap fallback: if user taps briefly (~75ms) and releases, still count as valid
+          setTimeout(() => {
+            if (reflexState.active && reflexState.holdingTarget && !reflexState.nextTimer && reflexState.targetNoteId === targetNorm) {
+              const threshold = Math.max(65, reflexState.requiredHoldMs * 0.55);
+              if (reflexState.holdAccumMs >= threshold) {
+                completeReflexTarget(targetNorm);
+              }
+            }
+          }, 115);
         } else {
           reflexState.errors += 1;
           reflexState.lastStatus = 'miss';
@@ -2808,6 +2817,8 @@
               }
               micState.lastActiveNote = info.noteId;
               highlightMicKey(info.noteId, info.midi, true);
+            } else if (reflexState.active && reflexState.targetNoteId === info.noteId && !reflexState.holdingTarget && !reflexState.nextTimer) {
+              handleReflexPress(info.noteId);
             }
           }
         } else {
