@@ -817,6 +817,8 @@
         <button id="micCalBtn" class="ok">🎯 Kalibrálás (3× C4)</button>
         <button id="rangeCalToggleBtn">🎹 Alsó–felső hang kalibrálása</button>
         <button id="micSoundBtn" title="Szóljon-e a böngésző hangja mikrofonnál">Saját hang: KI</button>
+        <button id="fixCtoFBtn" title="Ha a C-t F-nek érzékeli (-5 félhang)">C→F javítás (-5)</button>
+        <button id="resetAllCalBtn" title="Minden kalibráció és eltolás törlése">Eltolás: 0</button>
         <span id="micCalBadge" style="font-size:11px;color:var(--muted);">Nincs kalibrálva</span>
       </div>
       <div class="mic-body" id="micBody">
@@ -1130,6 +1132,8 @@
       const rangeCalStatus = document.getElementById('rangeCalStatus');
       const rangeClearBtn = document.getElementById('rangeClearBtn');
       const rangeCloseBtn = document.getElementById('rangeCloseBtn');
+      const fixCtoFBtn = document.getElementById('fixCtoFBtn');
+      const resetAllCalBtn = document.getElementById('resetAllCalBtn');
 
       const MIC_CAL_KEY = 'html_piano_mic_cal_v1';
       const micState = {
@@ -1163,7 +1167,7 @@
             micState.gateRms = Math.min(0.4, Math.max(0.01, saved.gateRms));
             micGateSlider.value = Math.round(micState.gateRms * 100);
           }
-          micCalBadge.textContent = `Kalibrálva (${micState.centsOffset >= 0 ? '+' : ''}${micState.centsOffset} cent)`;
+          syncMicCalBadge();
         }
         if (saved && Number.isFinite(saved.customLowFreq) && saved.customLowFreq >= 40 && saved.customLowFreq <= 1200) {
           micState.customLowFreq = saved.customLowFreq;
@@ -2348,6 +2352,7 @@
           saveMicCal();
           updateMicGateUI();
         updateRangeCalUI();
+        syncMicCalBadge();
           micCalBadge.textContent = `Kalibrálva (${micState.centsOffset >= 0 ? '+' : ''}${micState.centsOffset} cent)`;
           micStatusText.textContent = `Kalibráció kész! C4 átlag: ${avgFreq.toFixed(1)} Hz (${micState.centsOffset >= 0 ? '+' : ''}${micState.centsOffset} cent), zajküszöb: ${micState.gateRms.toFixed(2)}.`;
           setTimeout(() => { calBox.classList.remove('open'); }, 1200);
@@ -2571,14 +2576,45 @@
         updateCalStepsUI();
       });
 
-      calResetBtn.addEventListener('click', () => {
+      function syncMicCalBadge() {
+        const parts = [];
+        if (micState.centsOffset !== 0) {
+          const semi = (micState.centsOffset / 100);
+          const semiStr = Number.isInteger(semi) ? `${semi >= 0 ? '+' : ''}${semi} fh` : `${micState.centsOffset >= 0 ? '+' : ''}${micState.centsOffset} cent`;
+          parts.push(semiStr);
+        }
+        if (micState.customLowFreq || micState.customHighFreq) {
+          parts.push('egyéni tartomány');
+        }
+        micCalBadge.textContent = parts.length ? `Kalibrálva (${parts.join(', ')})` : 'Nincs kalibrálva';
+        resetAllCalBtn.textContent = `Eltolás: ${micState.centsOffset >= 0 ? '+' : ''}${Math.round(micState.centsOffset / 100)} fh`;
+      }
+
+      function resetAllCalibration() {
         micState.centsOffset = 0;
+        micState.customLowFreq = null;
+        micState.customHighFreq = null;
+        micState.rangeCaptureTarget = null;
         micState.gateRms = 0.08;
         micGateSlider.value = 8;
         updateMicGateUI();
+        updateRangeCalUI();
         saveMicCal();
-        micCalBadge.textContent = 'Nincs kalibrálva';
-        micStatusText.textContent = 'Kalibráció visszaállítva (0 cent, zajküszöb 0.08).';
+        syncMicCalBadge();
+        visibleRangeDisplay.textContent = 'Látható: C3–C6 (37)';
+        micStatusText.textContent = 'Minden eltolás és kalibráció törölve (0 félhang, alap C3–C6).';
+      }
+
+      calResetBtn.addEventListener('click', resetAllCalibration);
+      resetAllCalBtn.addEventListener('click', resetAllCalibration);
+
+      fixCtoFBtn.addEventListener('click', () => {
+        micState.centsOffset -= 500;
+        if (micState.centsOffset < -1200) micState.centsOffset = 0;
+        updateMicGateUI();
+        saveMicCal();
+        syncMicCalBadge();
+        micStatusText.textContent = `Skála eltolva: ${micState.centsOffset / 100} félhang (${micState.centsOffset} cent).`;
       });
 
       permRetryBtn.addEventListener('click', () => {
