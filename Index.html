@@ -456,10 +456,89 @@
       border-radius: 12px;
       padding: 12px;
       display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .reflex-stage-top {
+      display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+    }
+
+    .reflex-ribbon-wrap {
+      position: relative;
+      height: 54px;
+      border-radius: 10px;
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.14) 0%, #020617 28%, #020617 100%);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+    }
+
+    .reflex-ribbon-anchor {
+      position: absolute;
+      left: 10px;
+      top: 4px;
+      bottom: 4px;
+      width: 78px;
+      border-radius: 8px;
+      border: 2px solid var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .reflex-ribbon-track {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 2;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+
+    .reflex-chip {
+      flex: 0 0 78px;
+      height: 40px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+    }
+
+    .reflex-chip.current {
+      background: var(--accent-dark);
+      border-color: var(--accent);
+      color: #fff;
+      transform: scale(1.04);
+    }
+
+    .reflex-chip.hit {
+      background: rgba(34, 197, 94, 0.28);
+      border-color: var(--ok);
+      color: #bbf7d0;
+    }
+
+    .reflex-chip.miss {
+      background: rgba(239, 68, 68, 0.28);
+      border-color: var(--danger);
+      color: #fecaca;
+    }
+
+    .reflex-chip.done {
+      opacity: 0.42;
     }
 
     .reflex-target {
@@ -930,16 +1009,29 @@
         <button id="reflexStartBtn" class="ok">Start</button>
         <button id="reflexStopBtn">Stop</button>
         <button id="reflexHintBtn" class="active">Segítség: BE</button>
+        <select id="reflexPenaltySelect" title="Büntetés rontásnál">
+          <option value="streak">Büntetés: Széria nullázás</option>
+          <option value="flash">Büntetés: Piros villanás + hang</option>
+          <option value="stepback">Büntetés: 1 hang vissza</option>
+          <option value="none">Büntetés: Kikapcsolva</option>
+        </select>
       </div>
       <div class="reflex-body" id="reflexBody">
         <div class="reflex-stage">
-          <div class="reflex-target" id="reflexTarget">—</div>
-          <div class="reflex-stats">
-            <span class="reflex-pill">Utolsó: <b id="reflexLast">—</b></span>
-            <span class="reflex-pill">Átlag: <b id="reflexAvg">—</b></span>
-            <span class="reflex-pill">Rekord: <b id="reflexBest">—</b></span>
-            <span class="reflex-pill">Széria: <b id="reflexStreak">0</b></span>
-            <span class="reflex-pill">Találat: <b id="reflexScore">0</b></span>
+          <div class="reflex-stage-top">
+            <div class="reflex-target" id="reflexTarget">—</div>
+            <div class="reflex-stats">
+              <span class="reflex-pill">Utolsó: <b id="reflexLast">—</b></span>
+              <span class="reflex-pill">Átlag: <b id="reflexAvg">—</b></span>
+              <span class="reflex-pill">Rekord: <b id="reflexBest">—</b></span>
+              <span class="reflex-pill">Széria: <b id="reflexStreak">0</b></span>
+              <span class="reflex-pill">Találat: <b id="reflexScore">0</b></span>
+              <span class="reflex-pill">Rontás: <b id="reflexErrors">0</b></span>
+            </div>
+          </div>
+          <div class="reflex-ribbon-wrap" aria-label="Következő hangok sávja">
+            <div class="reflex-ribbon-anchor"></div>
+            <div class="reflex-ribbon-track" id="reflexRibbonTrack"></div>
           </div>
         </div>
         <div id="reflexFeedback" style="font-size:12px;color:var(--muted);">
@@ -1200,6 +1292,9 @@
       const reflexScoreEl = document.getElementById('reflexScore');
       const reflexFeedbackEl = document.getElementById('reflexFeedback');
       const reflexSongSelect = document.getElementById('reflexSongSelect');
+      const reflexPenaltySelect = document.getElementById('reflexPenaltySelect');
+      const reflexRibbonTrack = document.getElementById('reflexRibbonTrack');
+      const reflexErrorsEl = document.getElementById('reflexErrors');
 
       const REFLEX_BEST_KEY = 'html_piano_reflex_best_v1';
       const reflexState = {
@@ -1211,11 +1306,13 @@
         times: [],
         streak: 0,
         score: 0,
+        errors: 0,
         bestMs: null,
         nextTimer: null,
         queue: [],
         index: 0,
-        songTitle: ''
+        songTitle: '',
+        lastStatus: ''
       };
 
       try {
@@ -2064,12 +2161,55 @@
         reflexBestEl.textContent = reflexState.bestMs !== null ? `${reflexState.bestMs} ms` : '—';
         reflexStreakEl.textContent = reflexState.streak;
         reflexScoreEl.textContent = reflexState.score;
+        reflexErrorsEl.textContent = reflexState.errors;
         if (reflexState.times.length) {
           const avg = Math.round(reflexState.times.reduce((a, b) => a + b, 0) / reflexState.times.length);
           reflexAvgEl.textContent = `${avg} ms`;
         } else {
           reflexAvgEl.textContent = '—';
         }
+      }
+
+      function playReflexErrorBuzz() {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(145, now);
+        osc.frequency.linearRampToValueAtTime(105, now + 0.14);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+      }
+
+      function renderReflexRibbon() {
+        if (!reflexRibbonTrack) return;
+        const list = reflexState.queue;
+        if (!list.length) {
+          reflexRibbonTrack.innerHTML = '<span style="color:var(--muted);font-size:12px;">Indítsd el a játékot a sáv megjelenítéséhez.</span>';
+          reflexRibbonTrack.style.transform = 'translateX(0px)';
+          return;
+        }
+        const visibleCount = Math.min(list.length, reflexState.index + 12);
+        const startIdx = Math.max(0, reflexState.index - 1);
+        const chips = [];
+        for (let i = startIdx; i < visibleCount; i++) {
+          const cls = ['reflex-chip'];
+          if (i < reflexState.index) cls.push('done');
+          else if (i === reflexState.index) {
+            cls.push('current');
+            if (reflexState.lastStatus === 'hit') cls.push('hit');
+            if (reflexState.lastStatus === 'miss') cls.push('miss');
+          }
+          chips.push(`<div class="${cls.join(' ')}">${list[i]}</div>`);
+        }
+        reflexRibbonTrack.innerHTML = chips.join('');
+        const shift = (reflexState.index - startIdx) * 86;
+        reflexRibbonTrack.style.transform = `translateX(${-shift}px)`;
       }
 
       function getReflexPool() {
@@ -2089,6 +2229,18 @@
         return pool;
       }
 
+      function ensureEndlessQueue(minAhead = 14) {
+        const pool = getReflexPool();
+        while (reflexState.queue.length < reflexState.index + minAhead) {
+          let next = pool[Math.floor(Math.random() * pool.length)];
+          const prev = reflexState.queue[reflexState.queue.length - 1];
+          if (pool.length > 1 && next === prev) {
+            next = pool[(pool.indexOf(next) + 1) % pool.length];
+          }
+          reflexState.queue.push(next);
+        }
+      }
+
       function buildSongReflexQueue(songId) {
         const song = state.songs.find(s => s.id === songId) || getCurrentSong();
         if (!song) return { title: '', notes: [] };
@@ -2100,14 +2252,16 @@
         return { title: song.title, notes };
       }
 
-      function showReflexStep(noteId, previewAudio = true) {
+      function showReflexStep(noteId, previewAudio = false) {
         reflexState.targetNoteId = noteId;
         reflexState.targetMidi = noteToMidi(noteId);
         reflexState.shownAt = performance.now();
         reflexTargetEl.classList.remove('hit', 'miss');
-        const total = reflexState.queue.length;
-        const pos = total ? `${reflexState.index + 1}/${total}` : '';
-        reflexTargetEl.textContent = pos ? `${noteId} (${pos})` : noteId;
+        if (reflexState.lastStatus === 'miss') reflexTargetEl.classList.add('miss');
+        const total = reflexModeSelect.value === 'sheet_song' ? reflexState.queue.length : 0;
+        const pos = total ? `${reflexState.index + 1}/${total}` : `#${reflexState.index + 1}`;
+        reflexTargetEl.textContent = `${noteId} (${pos})`;
+        renderReflexRibbon();
         applyReflexHint();
 
         const keyEl = pianoKeysEl.querySelector(`[data-note="${noteId}"]`);
@@ -2116,7 +2270,7 @@
         if (previewAudio && reflexState.targetMidi !== null) {
           const demoId = `reflex_demo_${noteId}`;
           playTone(demoId, reflexState.targetMidi);
-          const t = setTimeout(() => stopTone(demoId, false), 340);
+          const t = setTimeout(() => stopTone(demoId, false), 260);
           state.songTimers.push(t);
         }
       }
@@ -2141,23 +2295,22 @@
             reflexTargetEl.classList.add('hit');
             reflexTargetEl.textContent = 'KÉSZ!';
             clearReflexHint();
+            renderReflexRibbon();
             reflexFeedbackEl.textContent = `Vége a kottának (${reflexState.songTitle})! Nyomd meg a Start gombot az újrajátszáshoz.`;
             reflexState.active = false;
             reflexState.targetNoteId = null;
             return;
           }
           const next = reflexState.queue[reflexState.index];
-          showReflexStep(next, true);
-          reflexFeedbackEl.textContent = `${reflexState.songTitle} — ${reflexState.index + 1}/${reflexState.queue.length}: várakozás a(z) ${next} hangra.`;
+          showReflexStep(next, reflexState.index === 0);
+          reflexFeedbackEl.textContent = `${reflexState.songTitle} — ${reflexState.index + 1}/${reflexState.queue.length}: a sáv várja a(z) ${next} hangot.`;
           return;
         }
 
-        const pool = getReflexPool();
-        let next = pool[Math.floor(Math.random() * pool.length)];
-        if (pool.length > 1 && next === reflexState.targetNoteId) {
-          next = pool[Math.floor(Math.random() * pool.length)];
-        }
+        ensureEndlessQueue(14);
+        const next = reflexState.queue[reflexState.index];
         showReflexStep(next, false);
+        reflexFeedbackEl.textContent = `Folyamatos sáv — várakozás a(z) ${next} hangra (csak jó hangra lép tovább).`;
       }
 
       function handleReflexPress(noteId) {
@@ -2169,6 +2322,7 @@
           reflexState.times.push(dt);
           reflexState.score += 1;
           reflexState.streak += 1;
+          reflexState.lastStatus = 'hit';
           reflexLastEl.textContent = `${dt} ms`;
           if (reflexState.bestMs === null || dt < reflexState.bestMs) {
             reflexState.bestMs = dt;
@@ -2179,20 +2333,44 @@
           reflexFeedbackEl.textContent = `Találat! ${pressedNorm} (${dt} ms)`;
           clearReflexHint();
           updateReflexStats();
+          renderReflexRibbon();
 
-          if (reflexModeSelect.value === 'sheet_song') {
-            reflexState.index += 1;
-          }
+          reflexState.index += 1;
           reflexState.nextTimer = setTimeout(() => {
             reflexState.nextTimer = null;
+            reflexState.lastStatus = '';
             pickNextReflexNote();
-          }, 220);
+          }, 160);
         } else {
-          reflexState.streak = 0;
+          reflexState.errors += 1;
+          reflexState.lastStatus = 'miss';
+          const penalty = reflexPenaltySelect ? reflexPenaltySelect.value : 'streak';
+          let penMsg = '';
+          if (penalty === 'streak') {
+            reflexState.streak = 0;
+            penMsg = 'Széria nullázva.';
+          } else if (penalty === 'flash') {
+            reflexState.streak = 0;
+            playReflexErrorBuzz();
+            penMsg = 'Hibajelzés + széria nullázva.';
+          } else if (penalty === 'stepback') {
+            reflexState.streak = 0;
+            playReflexErrorBuzz();
+            if (reflexState.index > 0) {
+              reflexState.index -= 1;
+              penMsg = '1 hang vissza a sávon!';
+              pickNextReflexNote();
+            } else {
+              penMsg = 'Elején vagy, széria nullázva.';
+            }
+          } else {
+            penMsg = 'Büntetés kikapcsolva.';
+          }
           reflexTargetEl.classList.remove('hit');
           reflexTargetEl.classList.add('miss');
-          reflexFeedbackEl.textContent = `Várakozás a(z) ${targetNorm} hangra (most: ${pressedNorm}).`;
+          reflexFeedbackEl.textContent = `Rontás (${pressedNorm} ≠ ${targetNorm}) — ${penMsg} A sáv addig vár, amíg le nem ütöd a(z) ${reflexState.targetNoteId || targetNorm} hangot.`;
           updateReflexStats();
+          renderReflexRibbon();
         }
       }
 
@@ -2225,6 +2403,8 @@
         reflexState.times = [];
         reflexState.streak = 0;
         reflexState.score = 0;
+        reflexState.errors = 0;
+        reflexState.lastStatus = '';
         reflexState.queue = [];
         reflexState.index = 0;
         reflexLastEl.textContent = '—';
@@ -2819,6 +2999,7 @@
         syncMinimapFromScroll();
         updateReflexStats();
         updateMicGateUI();
+        renderReflexRibbon();
         micBody.classList.add('open');
       });
     })();
