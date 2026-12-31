@@ -1,9 +1,9 @@
-# <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="hu">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Mobilbarát HTML Zongora (C2–C6)</title>
+  <title>37 billentyűs HTML Zongora (C3–C6)</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -690,7 +690,7 @@
   <div class="app">
     <div class="card">
       <div class="header-top">
-        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">C2–C6</span></div>
+        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6</span></div>
         <div class="active-notes" id="activeNotesDisplay">Hang: —</div>
       </div>
 
@@ -875,17 +875,17 @@
         <div class="nav-top">
           <div class="jump-btns">
             <span style="margin-right:4px;">Ugrás:</span>
-            <button class="oct-jump-btn" data-jump-octave="2">C2</button>
             <button class="oct-jump-btn" data-jump-octave="3">C3</button>
             <button class="oct-jump-btn" data-jump-octave="4">C4</button>
             <button class="oct-jump-btn" data-jump-octave="5">C5</button>
+            <button class="oct-jump-btn" data-jump-octave="6">C6</button>
           </div>
-          <span id="visibleRangeDisplay">Látható: C3–C5</span>
+          <span id="visibleRangeDisplay">Látható: C3–C6 (37)</span>
         </div>
 
         <div class="octave-minimap-track">
           <div class="minimap-labels">
-            <span>C2</span><span>C3</span><span>C4</span><span>C5</span><span>C6</span>
+            <span>C3</span><span>C4</span><span>C5</span><span>C6</span>
           </div>
           <input id="octaveMinimapSlider" class="octave-minimap-slider" type="range" min="0" max="1000" value="0" aria-label="Oktáv csúszka" />
         </div>
@@ -944,8 +944,8 @@
       const STORAGE_KEY = 'html_piano_songs_v2';
 
       const state = {
-        startOctave: 2,
-        octavesShown: 4,
+        startOctave: 3,
+        octavesShown: 3,
         kbdBaseOctave: 3,
         soundType: 'piano',
         volume: 0.75,
@@ -1283,7 +1283,7 @@
       function jumpToOctave(octave, smooth = true) {
         const targetKey = pianoKeysEl.querySelector(`[data-note="C${octave}"]`);
         if (!targetKey || !pianoScrollEl) return;
-        const nextKbdOct = Math.min(4, Math.max(2, octave));
+        const nextKbdOct = Math.min(5, Math.max(3, octave));
         if (state.kbdBaseOctave !== nextKbdOct) {
           state.kbdBaseOctave = nextKbdOct;
           updateKbdLabels();
@@ -1315,7 +1315,7 @@
           const lastNote = visibleWhites[visibleWhites.length - 1].dataset.note;
           visibleRangeDisplay.textContent = `Látható: ${firstNote}–${lastNote}`;
           const firstOct = parseInt(firstNote.replace(/\D/g, ''), 10);
-          updateJumpButtonHighlight(Math.min(5, Math.max(2, firstOct)));
+          updateJumpButtonHighlight(Math.min(6, Math.max(3, firstOct)));
         }
       }
 
@@ -1351,7 +1351,7 @@
         pianoKeysEl.classList.toggle('hide-labels', !state.showLabels);
 
         const startOct = state.startOctave;
-        const totalSemitones = state.octavesShown * 12 + 1;
+        const totalSemitones = 37;
         let whiteIndex = 0;
         const blackKeys = [];
 
@@ -2181,7 +2181,7 @@
       function handleCalSample(freq, rms) {
         if (micState.calWaitRelease) return;
         // Accept roughly around C4 (200..330 Hz) to avoid octave mis-hits
-        if (freq < 300 || freq > 360) {
+        if (freq < 200 || freq > 330) {
           calInstruction.textContent = `Ez nem Közép C-nek hangzott (${freq.toFixed(0)} Hz). Üsd le a C4-et!`;
           return;
         }
