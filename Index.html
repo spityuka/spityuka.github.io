@@ -585,6 +585,49 @@
       pointer-events: none;
     }
 
+
+    .range-cal-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .range-cal-box.open { display: flex; }
+
+    .range-cal-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    @media (max-width: 640px) {
+      .range-cal-grid { grid-template-columns: 1fr; }
+    }
+
+    .range-slot {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .range-slot.armed {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+    }
+
+    .range-slot.done {
+      border-color: var(--ok);
+    }
+
     .cal-box {
       background: #0f172a;
       border: 1px solid var(--border);
@@ -772,6 +815,7 @@
         <button id="toggleMicBtn">🎤 Mikrofon (valódi zongora)</button>
         <button id="micPowerBtn"><span class="dot" id="micDot"></span>Mikrofon: KI</button>
         <button id="micCalBtn" class="ok">🎯 Kalibrálás (3× C4)</button>
+        <button id="rangeCalToggleBtn">🎹 Alsó–felső hang kalibrálása</button>
         <button id="micSoundBtn" title="Szóljon-e a böngésző hangja mikrofonnál">Saját hang: KI</button>
         <span id="micCalBadge" style="font-size:11px;color:var(--muted);">Nincs kalibrálva</span>
       </div>
@@ -818,6 +862,35 @@
             <span id="calSamplesText" style="font-size:11px;color:var(--muted);"></span>
           </div>
         </div>
+        <div class="range-cal-box" id="rangeCalBox">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <b style="color:#fde68a;">Egyéni hangtartomány beállítása (mikrofonnal vagy billentyűvel)</b>
+            <div style="display:flex;gap:6px;">
+              <button id="rangeClearBtn">Alapértelmezett (C3–C6)</button>
+              <button id="rangeCloseBtn">Bezár</button>
+            </div>
+          </div>
+          <div class="range-cal-grid">
+            <div class="range-slot" id="lowSlotBox">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span><b>Legmélyebb hang</b></span>
+                <button id="captureLowBtn">🎙️ Mér / Beállít</button>
+              </div>
+              <div id="lowRangeInfo" style="color:var(--muted);">Alap: C3 (130.8 Hz)</div>
+            </div>
+            <div class="range-slot" id="highSlotBox">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span><b>Legmagasabb hang</b></span>
+                <button id="captureHighBtn">🎙️ Mér / Beállít</button>
+              </div>
+              <div id="highRangeInfo" style="color:var(--muted);">Alap: C6 (1046.5 Hz)</div>
+            </div>
+          </div>
+          <div id="rangeCalStatus" style="color:var(--muted);">
+            Kattints a <b>Mér / Beállít</b> gombra, majd szólaltasd meg a hangot a zongorán (vagy nyomj meg egy billentyűt a kalibráló módban).
+          </div>
+        </div>
+
         <div id="micPermNotice" style="font-size:12px;color:#fde68a;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.45);border-radius:10px;padding:8px 10px;">
           🎤 <b>Mikrofon engedély:</b> a <b>Mikrofon: BE</b> vagy a <b>Kalibrálás (3× C4)</b> gomb megnyomásakor a böngésző fel fogja dobni az engedélykérést. A hangfeldolgozás csak helyben, az eszközödön fut (nincs feltöltés).
         </div>
@@ -1046,6 +1119,17 @@
       const permCopyUrlBtn = document.getElementById('permCopyUrlBtn');
       const permReloadBtn = document.getElementById('permReloadBtn');
       const permCopyMsg = document.getElementById('permCopyMsg');
+      const rangeCalToggleBtn = document.getElementById('rangeCalToggleBtn');
+      const rangeCalBox = document.getElementById('rangeCalBox');
+      const lowSlotBox = document.getElementById('lowSlotBox');
+      const highSlotBox = document.getElementById('highSlotBox');
+      const captureLowBtn = document.getElementById('captureLowBtn');
+      const captureHighBtn = document.getElementById('captureHighBtn');
+      const lowRangeInfo = document.getElementById('lowRangeInfo');
+      const highRangeInfo = document.getElementById('highRangeInfo');
+      const rangeCalStatus = document.getElementById('rangeCalStatus');
+      const rangeClearBtn = document.getElementById('rangeClearBtn');
+      const rangeCloseBtn = document.getElementById('rangeCloseBtn');
 
       const MIC_CAL_KEY = 'html_piano_mic_cal_v1';
       const micState = {
@@ -1065,7 +1149,10 @@
         calibrating: false,
         calSamples: [],
         calRmsSamples: [],
-        calWaitRelease: false
+        calWaitRelease: false,
+        customLowFreq: null,
+        customHighFreq: null,
+        rangeCaptureTarget: null
       };
 
       try {
@@ -1077,6 +1164,12 @@
             micGateSlider.value = Math.round(micState.gateRms * 100);
           }
           micCalBadge.textContent = `Kalibrálva (${micState.centsOffset >= 0 ? '+' : ''}${micState.centsOffset} cent)`;
+        }
+        if (saved && Number.isFinite(saved.customLowFreq) && saved.customLowFreq >= 40 && saved.customLowFreq <= 1200) {
+          micState.customLowFreq = saved.customLowFreq;
+        }
+        if (saved && Number.isFinite(saved.customHighFreq) && saved.customHighFreq >= 120 && saved.customHighFreq <= 4200) {
+          micState.customHighFreq = saved.customHighFreq;
         }
       } catch (_) {}
 
@@ -1230,6 +1323,19 @@
             });
             updateRecInfo();
           }
+        }
+        if (!fromPlayback && micState.rangeCaptureTarget) {
+          const f = midiToFreq(midi);
+          if (micState.rangeCaptureTarget === 'low') {
+            micState.customLowFreq = Number(f.toFixed(1));
+            rangeCalStatus.textContent = `Legmélyebb hang beállítva (${noteId}): ${micState.customLowFreq.toFixed(1)} Hz.`;
+          } else if (micState.rangeCaptureTarget === 'high') {
+            micState.customHighFreq = Number(f.toFixed(1));
+            rangeCalStatus.textContent = `Legmagasabb hang beállítva (${noteId}): ${micState.customHighFreq.toFixed(1)} Hz.`;
+          }
+          micState.rangeCaptureTarget = null;
+          saveMicCal();
+          updateRangeCalUI();
         }
         if (!fromPlayback && reflexState.active && reflexState.targetNoteId) {
           handleReflexPress(noteId);
@@ -2066,7 +2172,9 @@
         try {
           localStorage.setItem(MIC_CAL_KEY, JSON.stringify({
             centsOffset: micState.centsOffset,
-            gateRms: micState.gateRms
+            gateRms: micState.gateRms,
+            customLowFreq: micState.customLowFreq,
+            customHighFreq: micState.customHighFreq
           }));
         } catch (_) {}
       }
@@ -2145,9 +2253,47 @@
         return { freq, rms };
       }
 
+      function getEffectiveRangeFreqs() {
+        const defaultLow = midiToFreq(48); // C3
+        const defaultHigh = midiToFreq(84); // C6
+        const low = micState.customLowFreq || defaultLow;
+        const high = micState.customHighFreq || defaultHigh;
+        return { low, high, isCustom: Boolean(micState.customLowFreq && micState.customHighFreq && high > low * 1.15) };
+      }
+
+      function updateRangeCalUI() {
+        const { low, high, isCustom } = getEffectiveRangeFreqs();
+        lowRangeInfo.textContent = micState.customLowFreq
+          ? `Beállítva: ${micState.customLowFreq.toFixed(1)} Hz`
+          : `Alap: C3 (${low.toFixed(1)} Hz)`;
+        highRangeInfo.textContent = micState.customHighFreq
+          ? `Beállítva: ${micState.customHighFreq.toFixed(1)} Hz`
+          : `Alap: C6 (${high.toFixed(1)} Hz)`;
+
+        lowSlotBox.classList.toggle('armed', micState.rangeCaptureTarget === 'low');
+        highSlotBox.classList.toggle('armed', micState.rangeCaptureTarget === 'high');
+        lowSlotBox.classList.toggle('done', Boolean(micState.customLowFreq) && micState.rangeCaptureTarget !== 'low');
+        highSlotBox.classList.toggle('done', Boolean(micState.customHighFreq) && micState.rangeCaptureTarget !== 'high');
+
+        if (isCustom) {
+          visibleRangeDisplay.textContent = `Egyéni: ${low.toFixed(0)}–${high.toFixed(0)} Hz (37)`;
+        }
+      }
+
       function freqToNoteInfo(freq) {
-        // Apply calibrated offset so C4 maps to exact calibrated reference
         const correctedFreq = freq * Math.pow(2, -micState.centsOffset / 1200);
+        const { low, high, isCustom } = getEffectiveRangeFreqs();
+        if (isCustom) {
+          const minMidi = 48; // C3
+          const maxMidi = 84; // C6
+          const ratio = Math.log2(correctedFreq / low) / Math.log2(high / low);
+          const midiFloat = minMidi + ratio * (maxMidi - minMidi);
+          const midi = Math.max(minMidi, Math.min(maxMidi, Math.round(midiFloat)));
+          const cents = Math.round((midiFloat - midi) * 100);
+          const noteName = NOTE_NAMES[((midi % 12) + 12) % 12];
+          const octave = Math.floor(midi / 12) - 1;
+          return { midi, noteId: `${noteName}${octave}`, cents };
+        }
         const midiFloat = 69 + 12 * Math.log2(correctedFreq / 440);
         const midi = Math.round(midiFloat);
         const cents = Math.round((midiFloat - midi) * 100);
@@ -2201,6 +2347,7 @@
           micState.calWaitRelease = false;
           saveMicCal();
           updateMicGateUI();
+        updateRangeCalUI();
           micCalBadge.textContent = `Kalibrálva (${micState.centsOffset >= 0 ? '+' : ''}${micState.centsOffset} cent)`;
           micStatusText.textContent = `Kalibráció kész! C4 átlag: ${avgFreq.toFixed(1)} Hz (${micState.centsOffset >= 0 ? '+' : ''}${micState.centsOffset} cent), zajküszöb: ${micState.gateRms.toFixed(2)}.`;
           setTimeout(() => { calBox.classList.remove('open'); }, 1200);
@@ -2229,7 +2376,18 @@
           }
 
           if (micState.stableCount === 3) {
-            if (micState.calibrating) {
+            if (micState.rangeCaptureTarget) {
+              if (micState.rangeCaptureTarget === 'low') {
+                micState.customLowFreq = Number(freq.toFixed(1));
+                rangeCalStatus.textContent = `Legmélyebb hang rögzítve: ${micState.customLowFreq.toFixed(1)} Hz.`;
+              } else if (micState.rangeCaptureTarget === 'high') {
+                micState.customHighFreq = Number(freq.toFixed(1));
+                rangeCalStatus.textContent = `Legmagasabb hang rögzítve: ${micState.customHighFreq.toFixed(1)} Hz.`;
+              }
+              micState.rangeCaptureTarget = null;
+              saveMicCal();
+              updateRangeCalUI();
+            } else if (micState.calibrating) {
               handleCalSample(freq, rms);
             } else if (micState.lastActiveNote !== info.noteId) {
               if (micState.lastActiveNote) {
@@ -2448,6 +2606,46 @@
 
       permReloadBtn.addEventListener('click', () => {
         window.location.reload();
+      });
+
+
+      rangeCalToggleBtn.addEventListener('click', () => {
+        micBody.classList.add('open');
+        rangeCalBox.classList.toggle('open');
+        updateRangeCalUI();
+      });
+
+      captureLowBtn.addEventListener('click', async () => {
+        micBody.classList.add('open');
+        rangeCalBox.classList.add('open');
+        micState.rangeCaptureTarget = 'low';
+        rangeCalStatus.textContent = 'Figyelem: szólaltasd meg a legmélyebb hangot a mikrofonba, vagy nyomj le egy billentyűt!';
+        updateRangeCalUI();
+        if (!micState.on) await startMic();
+      });
+
+      captureHighBtn.addEventListener('click', async () => {
+        micBody.classList.add('open');
+        rangeCalBox.classList.add('open');
+        micState.rangeCaptureTarget = 'high';
+        rangeCalStatus.textContent = 'Figyelem: szólaltasd meg a legmagasabb hangot a mikrofonba, vagy nyomj le egy billentyűt!';
+        updateRangeCalUI();
+        if (!micState.on) await startMic();
+      });
+
+      rangeClearBtn.addEventListener('click', () => {
+        micState.customLowFreq = null;
+        micState.customHighFreq = null;
+        micState.rangeCaptureTarget = null;
+        saveMicCal();
+        updateRangeCalUI();
+        rangeCalStatus.textContent = 'Visszaállítva az alapértelmezett C3–C6 tartományra.';
+      });
+
+      rangeCloseBtn.addEventListener('click', () => {
+        micState.rangeCaptureTarget = null;
+        rangeCalBox.classList.remove('open');
+        updateRangeCalUI();
       });
 
       calCancelBtn.addEventListener('click', () => {
