@@ -1,2 +1,2 @@
 # spityuka.github.io
-szia
+# szia
