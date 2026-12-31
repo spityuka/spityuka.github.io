@@ -2416,8 +2416,8 @@
 
       function handleCalSample(freq, rms) {
         if (micState.calWaitRelease) return;
-        // Accept roughly around C4 (200..330 Hz) to avoid octave mis-hits
-        if (freq < 200 || freq > 330) {
+        // Accept C4 range including custom 349 Hz reference (190..430 Hz)
+        if (freq < 190 || freq > 430) {
           calInstruction.textContent = `Ez nem Közép C-nek hangzott (${freq.toFixed(0)} Hz). Üsd le a C4-et!`;
           return;
         }
@@ -2429,7 +2429,8 @@
         if (micState.calSamples.length >= 3) {
           const avgFreq = micState.calSamples.reduce((a, b) => a + b, 0) / micState.calSamples.length;
           const avgRms = micState.calRmsSamples.reduce((a, b) => a + b, 0) / micState.calRmsSamples.length;
-          const refC4 = 261.625565;
+          // User-requested C4 reference: 349.0 Hz (F4-shifted instrument/mic calibration)
+          const refC4 = 349.0;
           micState.centsOffset = Math.round(1200 * Math.log2(avgFreq / refC4));
           micState.gateRms = Math.min(0.35, Math.max(0.03, Number((avgRms * 0.42).toFixed(2))));
           micGateSlider.value = Math.round(micState.gateRms * 100);
@@ -2437,10 +2438,9 @@
           micState.calWaitRelease = false;
           saveMicCal();
           updateMicGateUI();
-        updateRangeCalUI();
-        syncMicCalBadge();
-          micCalBadge.textContent = `Kalibrálva (${micState.centsOffset >= 0 ? '+' : ''}${micState.centsOffset} cent)`;
-          micStatusText.textContent = `Kalibráció kész! C4 átlag: ${avgFreq.toFixed(1)} Hz (${micState.centsOffset >= 0 ? '+' : ''}${micState.centsOffset} cent), zajküszöb: ${micState.gateRms.toFixed(2)}.`;
+          updateRangeCalUI();
+          syncMicCalBadge();
+          micStatusText.textContent = `Kalibráció kész! C4 ref: 349.0 Hz, átlag: ${avgFreq.toFixed(1)} Hz (${micState.centsOffset >= 0 ? '+' : ''}${micState.centsOffset} cent), zajküszöb: ${micState.gateRms.toFixed(2)}.`;
           setTimeout(() => { calBox.classList.remove('open'); }, 1200);
         }
       }
