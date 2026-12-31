@@ -832,12 +832,13 @@
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
-            <div style="display:flex;align-items:center;gap:8px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span>Jelszint:</span>
               <div class="mic-meter-wrap">
                 <div class="mic-meter-fill" id="micMeterFill"></div>
                 <div class="mic-meter-gate" id="micMeterGate" style="left:18%;"></div>
               </div>
+              <button id="micGateModeBtn" type="button" class="active">Küszöb: Auto</button>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
               <label for="micGateSlider">Zajküszöb:</label>
@@ -1136,6 +1137,7 @@
       const rangeCloseBtn = document.getElementById('rangeCloseBtn');
       const fixCtoFBtn = document.getElementById('fixCtoFBtn');
       const resetAllCalBtn = document.getElementById('resetAllCalBtn');
+      const micGateModeBtn = document.getElementById('micGateModeBtn');
 
       const MIC_CAL_KEY = 'html_piano_mic_cal_v1';
       const micState = {
@@ -1158,7 +1160,9 @@
         calWaitRelease: false,
         customLowFreq: null,
         customHighFreq: null,
-        rangeCaptureTarget: null
+        rangeCaptureTarget: null,
+        autoGate: true,
+        noiseFloorRms: 0.02
       };
 
       try {
@@ -1176,6 +1180,9 @@
         }
         if (saved && Number.isFinite(saved.customHighFreq) && saved.customHighFreq >= 120 && saved.customHighFreq <= 4200) {
           micState.customHighFreq = saved.customHighFreq;
+        }
+        if (saved && typeof saved.autoGate === 'boolean') {
+          micState.autoGate = saved.autoGate;
         }
       } catch (_) {}
 
@@ -2256,6 +2263,10 @@
         micGateVal.textContent = micState.gateRms.toFixed(2);
         micMeterGate.style.left = `${Math.min(100, (micState.gateRms / 0.45) * 100)}%`;
         micOffsetDisplay.textContent = `${micState.centsOffset >= 0 ? '+' : ''}${micState.centsOffset} cent`;
+        micGateModeBtn.textContent = micState.autoGate ? 'Küszöb: Auto' : 'Küszöb: Manuális';
+        micGateModeBtn.classList.toggle('active', micState.autoGate);
+        micGateSlider.disabled = micState.autoGate;
+        micGateSlider.style.opacity = micState.autoGate ? '0.6' : '1';
       }
 
       function saveMicCal() {
@@ -2264,7 +2275,8 @@
             centsOffset: micState.centsOffset,
             gateRms: micState.gateRms,
             customLowFreq: micState.customLowFreq,
-            customHighFreq: micState.customHighFreq
+            customHighFreq: micState.customHighFreq,
+            autoGate: micState.autoGate
           }));
         } catch (_) {}
       }
@@ -2448,6 +2460,21 @@
       function micLoop() {
         if (!micState.on || !micState.analyser || !audioCtx) return;
         micState.analyser.getFloatTimeDomainData(micState.buf);
+        let rawRms = 0;
+        for (let i = 0; i < micState.buf.length; i++) rawRms += micState.buf[i] * micState.buf[i];
+        rawRms = Math.sqrt(rawRms / micState.buf.length);
+
+        if (micState.autoGate && !micState.calibrating) {
+          // Track ambient noise floor slowly and adapt threshold to volume/room level
+          const targetFloor = Math.min(rawRms, micState.noiseFloorRms * 1.15 + 0.005);
+          micState.noiseFloorRms = micState.noiseFloorRms * 0.96 + targetFloor * 0.04;
+          const adaptiveGate = Math.min(0.35, Math.max(0.02, micState.noiseFloorRms * 2.4 + 0.015));
+          micState.gateRms = Number(adaptiveGate.toFixed(2));
+          micGateSlider.value = Math.round(micState.gateRms * 100);
+          micGateVal.textContent = micState.gateRms.toFixed(2);
+          micMeterGate.style.left = `${Math.min(100, (micState.gateRms / 0.45) * 100)}%`;
+        }
+
         const { freq, rms } = detectPitch(micState.buf, audioCtx.sampleRate);
 
         micMeterFill.style.width = `${Math.min(100, (rms / 0.45) * 100)}%`;
@@ -2644,7 +2671,14 @@
         micSoundBtn.textContent = `Saját hang: ${micState.playSynthOnMic ? 'BE' : 'KI'}`;
       });
 
+      micGateModeBtn.addEventListener('click', () => {
+        micState.autoGate = !micState.autoGate;
+        updateMicGateUI();
+        saveMicCal();
+      });
+
       micGateSlider.addEventListener('input', (e) => {
+        micState.autoGate = false;
         micState.gateRms = parseInt(e.target.value, 10) / 100;
         updateMicGateUI();
         saveMicCal();
