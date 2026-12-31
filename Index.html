@@ -2181,7 +2181,7 @@
       function handleCalSample(freq, rms) {
         if (micState.calWaitRelease) return;
         // Accept roughly around C4 (200..330 Hz) to avoid octave mis-hits
-        if (freq < 200 || freq > 330) {
+        if (freq < 300 || freq > 360) {
           calInstruction.textContent = `Ez nem Közép C-nek hangzott (${freq.toFixed(0)} Hz). Üsd le a C4-et!`;
           return;
         }
