@@ -918,12 +918,14 @@
     <div class="card">
       <div class="reflex-bar">
         <button id="toggleReflexBtn">⚡ Reflex játék megnyitása</button>
-        <select id="reflexModeSelect" title="Nehézség">
+        <select id="reflexModeSelect" title="Mód">
+          <option value="sheet_song">Kottazene követés</option>
           <option value="white_c3c5">Fehér (C3–C5)</option>
           <option value="white_all">Fehér (C2–C6)</option>
           <option value="all_c3c5">Minden hang (C3–C5)</option>
           <option value="all_c2c6">Minden hang (C2–C6)</option>
         </select>
+        <select id="reflexSongSelect" title="Kottazene"></select>
         <button id="reflexStartBtn" class="ok">Start</button>
         <button id="reflexStopBtn">Stop</button>
         <button id="reflexHintBtn" class="active">Segítség: BE</button>
@@ -1190,6 +1192,7 @@
       const reflexStreakEl = document.getElementById('reflexStreak');
       const reflexScoreEl = document.getElementById('reflexScore');
       const reflexFeedbackEl = document.getElementById('reflexFeedback');
+      const reflexSongSelect = document.getElementById('reflexSongSelect');
 
       const REFLEX_BEST_KEY = 'html_piano_reflex_best_v1';
       const reflexState = {
@@ -1202,7 +1205,10 @@
         streak: 0,
         score: 0,
         bestMs: null,
-        nextTimer: null
+        nextTimer: null,
+        queue: [],
+        index: 0,
+        songTitle: ''
       };
 
       try {
@@ -1784,6 +1790,7 @@
 
       function renderSongSelect() {
         songSelect.innerHTML = '';
+        reflexSongSelect.innerHTML = '';
         state.songs.forEach(s => {
           const opt = document.createElement('option');
           opt.value = s.id;
@@ -1791,6 +1798,12 @@
           opt.textContent = `${s.title}${mark} (${s.bpm} BPM)`;
           if (s.id === state.selectedSongId) opt.selected = true;
           songSelect.appendChild(opt);
+
+          const rOpt = document.createElement('option');
+          rOpt.value = s.id;
+          rOpt.textContent = `${s.title}${mark}`;
+          if (s.id === state.selectedSongId) rOpt.selected = true;
+          reflexSongSelect.appendChild(rOpt);
         });
       }
 
@@ -2069,27 +2082,82 @@
         return pool;
       }
 
+      function buildSongReflexQueue(songId) {
+        const song = state.songs.find(s => s.id === songId) || getCurrentSong();
+        if (!song) return { title: '', notes: [] };
+        const notes = song.notes
+          .trim()
+          .split(/\s+/)
+          .map(tok => parseToken(tok).note.toUpperCase())
+          .filter(n => n !== '-' && n !== '.' && noteToMidi(n) !== null);
+        return { title: song.title, notes };
+      }
+
+      function showReflexStep(noteId, previewAudio = true) {
+        reflexState.targetNoteId = noteId;
+        reflexState.targetMidi = noteToMidi(noteId);
+        reflexState.shownAt = performance.now();
+        reflexTargetEl.classList.remove('hit', 'miss');
+        const total = reflexState.queue.length;
+        const pos = total ? `${reflexState.index + 1}/${total}` : '';
+        reflexTargetEl.textContent = pos ? `${noteId} (${pos})` : noteId;
+        applyReflexHint();
+
+        const keyEl = pianoKeysEl.querySelector(`[data-note="${noteId}"]`);
+        if (keyEl) scrollKeyIntoViewIfNeeded(keyEl);
+
+        if (previewAudio && reflexState.targetMidi !== null) {
+          const demoId = `reflex_demo_${noteId}`;
+          playTone(demoId, reflexState.targetMidi);
+          const t = setTimeout(() => stopTone(demoId, false), 340);
+          state.songTimers.push(t);
+        }
+      }
+
       function pickNextReflexNote() {
         if (!reflexState.active) return;
+
+        if (reflexModeSelect.value === 'sheet_song') {
+          if (!reflexState.queue.length) {
+            const built = buildSongReflexQueue(reflexSongSelect.value);
+            reflexState.queue = built.notes;
+            reflexState.songTitle = built.title;
+            reflexState.index = 0;
+          }
+          if (!reflexState.queue.length) {
+            reflexFeedbackEl.textContent = 'A kiválasztott kottában nincs lejátszható hang.';
+            stopReflex();
+            return;
+          }
+          if (reflexState.index >= reflexState.queue.length) {
+            reflexTargetEl.classList.remove('miss');
+            reflexTargetEl.classList.add('hit');
+            reflexTargetEl.textContent = 'KÉSZ!';
+            clearReflexHint();
+            reflexFeedbackEl.textContent = `Vége a kottának (${reflexState.songTitle})! Nyomd meg a Start gombot az újrajátszáshoz.`;
+            reflexState.active = false;
+            reflexState.targetNoteId = null;
+            return;
+          }
+          const next = reflexState.queue[reflexState.index];
+          showReflexStep(next, true);
+          reflexFeedbackEl.textContent = `${reflexState.songTitle} — ${reflexState.index + 1}/${reflexState.queue.length}: várakozás a(z) ${next} hangra.`;
+          return;
+        }
+
         const pool = getReflexPool();
         let next = pool[Math.floor(Math.random() * pool.length)];
         if (pool.length > 1 && next === reflexState.targetNoteId) {
           next = pool[Math.floor(Math.random() * pool.length)];
         }
-        reflexState.targetNoteId = next;
-        reflexState.targetMidi = noteToMidi(next);
-        reflexState.shownAt = performance.now();
-        reflexTargetEl.classList.remove('hit', 'miss');
-        reflexTargetEl.textContent = next;
-        applyReflexHint();
-
-        const keyEl = pianoKeysEl.querySelector(`[data-note="${next}"]`);
-        if (keyEl) scrollKeyIntoViewIfNeeded(keyEl);
+        showReflexStep(next, false);
       }
 
       function handleReflexPress(noteId) {
         if (reflexState.nextTimer) return;
-        if (noteId === reflexState.targetNoteId) {
+        const pressedNorm = String(noteId).toUpperCase();
+        const targetNorm = String(reflexState.targetNoteId || '').toUpperCase();
+        if (pressedNorm === targetNorm) {
           const dt = Math.round(performance.now() - reflexState.shownAt);
           reflexState.times.push(dt);
           reflexState.score += 1;
@@ -2101,18 +2169,22 @@
           }
           reflexTargetEl.classList.remove('miss');
           reflexTargetEl.classList.add('hit');
-          reflexFeedbackEl.textContent = `Találat! ${noteId} (${dt} ms)`;
+          reflexFeedbackEl.textContent = `Találat! ${pressedNorm} (${dt} ms)`;
           clearReflexHint();
           updateReflexStats();
+
+          if (reflexModeSelect.value === 'sheet_song') {
+            reflexState.index += 1;
+          }
           reflexState.nextTimer = setTimeout(() => {
             reflexState.nextTimer = null;
             pickNextReflexNote();
-          }, 320);
+          }, 220);
         } else {
           reflexState.streak = 0;
           reflexTargetEl.classList.remove('hit');
           reflexTargetEl.classList.add('miss');
-          reflexFeedbackEl.textContent = `Mellé: ${noteId} helyett ${reflexState.targetNoteId} kellett!`;
+          reflexFeedbackEl.textContent = `Várakozás a(z) ${targetNorm} hangra (most: ${pressedNorm}).`;
           updateReflexStats();
         }
       }
@@ -2146,6 +2218,8 @@
         reflexState.times = [];
         reflexState.streak = 0;
         reflexState.score = 0;
+        reflexState.queue = [];
+        reflexState.index = 0;
         reflexLastEl.textContent = '—';
         updateReflexStats();
         reflexFeedbackEl.textContent = 'Üsd le a kijelzett hangot minél hamarabb!';
@@ -2162,6 +2236,18 @@
       });
 
       reflexModeSelect.addEventListener('change', () => {
+        reflexSongSelect.style.display = reflexModeSelect.value === 'sheet_song' ? 'inline-block' : 'none';
+        reflexState.queue = [];
+        reflexState.index = 0;
+        if (reflexState.active) pickNextReflexNote();
+      });
+
+      reflexSongSelect.addEventListener('change', () => {
+        state.selectedSongId = reflexSongSelect.value;
+        songSelect.value = reflexSongSelect.value;
+        renderSheetDisplay();
+        reflexState.queue = [];
+        reflexState.index = 0;
         if (reflexState.active) pickNextReflexNote();
       });
 
