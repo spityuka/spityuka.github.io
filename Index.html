@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>37 billentyűs HTML Zongora (C3–C6) — vx</title>
+  <title>37 billentyűs HTML Zongora (C3–C6) — v23</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -959,7 +959,7 @@
   <div class="app">
     <div class="card">
       <div class="header-top">
-        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v22</span></div>
+        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v23</span></div>
         <div class="active-notes" id="activeNotesDisplay">Hang: —</div>
       </div>
 
@@ -970,6 +970,8 @@
             <option value="piano">Zongora</option>
             <option value="epiano">Elektromos</option>
             <option value="synth">Lágy szinti</option>
+            <option value="organ">Orgona</option>
+            <option value="musicbox">Musicbox</option>
           </select>
         </div>
 
@@ -1626,6 +1628,23 @@
           osc1.frequency.setValueAtTime(freq, now);
           osc2.frequency.setValueAtTime(freq * 2, now);
           g2.gain.setValueAtTime(0.10, now);
+        } else if (state.soundType === 'organ') {
+          osc1.type = 'sine';
+          osc2.type = 'sine';
+          osc1.frequency.setValueAtTime(freq, now);
+          osc2.frequency.setValueAtTime(freq * 3, now);
+          g2.gain.setValueAtTime(0.22, now);
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(Math.min(5200, freq * 6), now);
+        } else if (state.soundType === 'musicbox') {
+          osc1.type = 'sine';
+          osc2.type = 'triangle';
+          osc1.frequency.setValueAtTime(freq * 2, now);
+          osc2.frequency.setValueAtTime(freq * 4, now);
+          g2.gain.setValueAtTime(0.08, now);
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(Math.min(6000, freq * 3.5), now);
+          filter.Q.setValueAtTime(1.4, now);
         } else {
           osc1.type = 'triangle';
           osc2.type = 'sine';
@@ -2899,8 +2918,8 @@
         for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
         rms = Math.sqrt(rms / buf.length);
 
-        const baseGate = micState.calibrating ? Math.max(0.02, micState.gateRms * 0.5) : micState.gateRms;
-        if (rms < baseGate * 0.52) return { freq: -1, rms };
+        const baseGate = micState.calibrating ? Math.max(0.02, micState.gateRms * 0.45) : micState.gateRms;
+        if (rms < baseGate * 0.30) return { freq: -1, rms };
 
         // Trim edges for cleaner autocorrelation
         let r1 = 0;
@@ -2944,8 +2963,9 @@
         }
         const freq = sampleRate / T0;
         if (!Number.isFinite(freq) || freq < 55 || freq > 1600) return { freq: -1, rms };
-        // Frequency-aware gate centered around ~0.40 at C4: lower for low notes, higher for high notes
-        const octFactor = Math.min(1.30, Math.max(0.58, 1 + Math.log2(Math.max(65, freq) / 261.63) * 0.22));
+        // Frequency-aware gate centered at 0.35: relaxed for both low and high notes so all notes pass
+        const distFromC4 = Math.abs(Math.log2(Math.max(65, freq) / 261.63));
+        const octFactor = Math.min(0.95, Math.max(0.38, 0.85 - distFromC4 * 0.22));
         const effGate = baseGate * octFactor;
         if (rms < effGate) return { freq: -1, rms };
         return { freq, rms };
@@ -3086,9 +3106,9 @@
           // Track ambient noise floor slowly and anchor autoGate around 0.40
           const targetFloor = Math.min(rawRms, micState.noiseFloorRms * 1.15 + 0.005);
           micState.noiseFloorRms = micState.noiseFloorRms * 0.96 + targetFloor * 0.04;
-          const anchorGate = 0.36;
-          const floorAdjust = Math.min(0.08, Math.max(-0.08, (micState.noiseFloorRms - 0.02) * 1.2));
-          const adaptiveGate = Math.min(0.55, Math.max(0.15, anchorGate + floorAdjust));
+          const anchorGate = 0.35;
+          const floorAdjust = Math.min(0.06, Math.max(-0.06, (micState.noiseFloorRms - 0.02) * 1.0));
+          const adaptiveGate = Math.min(0.50, Math.max(0.18, anchorGate + floorAdjust));
           const smoothedGate = micState.gateRms * 0.9 + adaptiveGate * 0.1;
           micState.gateRms = Number(smoothedGate.toFixed(2));
           micGateSlider.value = Math.round(micState.gateRms * 100);
@@ -3373,8 +3393,8 @@
         micState.customLowFreq = null;
         micState.customHighFreq = null;
         micState.rangeCaptureTarget = null;
-        micState.gateRms = 0.40;
-        micGateSlider.value = 40;
+        micState.gateRms = 0.35;
+        micGateSlider.value = 35;
         updateMicGateUI();
         updateRangeCalUI();
         saveMicCal();
