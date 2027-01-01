@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>37 billentyűs HTML Zongora (C3–C6) — v15</title>
+  <title>37 billentyűs HTML Zongora (C3–C6) — v17</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -959,7 +959,7 @@
   <div class="app">
     <div class="card">
       <div class="header-top">
-        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v15</span></div>
+        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v17</span></div>
         <div class="active-notes" id="activeNotesDisplay">Hang: —</div>
       </div>
 
@@ -1537,10 +1537,14 @@
       } catch (_) {}
 
       let audioCtx = null;
+      let masterBus = null;
       const activeVoices = new Map();
       const pressedNoteCounts = new Map();
       const activePointers = new Map();
       const activeKbdNotes = new Map();
+      const lastNotePressAt = new Map();
+      const noteRetriggerTimers = new Map();
+      const noteAutoCutTimers = new Map();
 
       function ensureAudio() {
         if (!audioCtx) {
@@ -1550,6 +1554,19 @@
           } catch (_) {
             audioCtx = new AC();
           }
+          const compressor = audioCtx.createDynamicsCompressor();
+          compressor.threshold.setValueAtTime(-16, audioCtx.currentTime);
+          compressor.knee.setValueAtTime(18, audioCtx.currentTime);
+          compressor.ratio.setValueAtTime(6, audioCtx.currentTime);
+          compressor.attack.setValueAtTime(0.004, audioCtx.currentTime);
+          compressor.release.setValueAtTime(0.12, audioCtx.currentTime);
+
+          const busGain = audioCtx.createGain();
+          busGain.gain.setValueAtTime(0.85, audioCtx.currentTime);
+
+          compressor.connect(busGain);
+          busGain.connect(audioCtx.destination);
+          masterBus = compressor;
         }
         if (audioCtx.state === 'suspended') {
           audioCtx.resume().catch(() => {});
@@ -1574,62 +1591,88 @@
 
         const now = audioCtx.currentTime;
         const freq = midiToFreq(midi);
+
+        // Lowpass filter tames harsh upper harmonics and metallic ringing
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        const cutoff = state.soundType === 'synth'
+          ? Math.min(3400, freq * 4.2)
+          : Math.min(4800, freq * 5.5);
+        filter.frequency.setValueAtTime(cutoff, now);
+        filter.Q.setValueAtTime(0.7, now);
+
         const master = audioCtx.createGain();
+        const peak = Math.max(0.0001, state.volume * 0.28);
         master.gain.setValueAtTime(0.0001, now);
-        master.gain.linearRampToValueAtTime(state.volume * 0.42, now + 0.012);
+        master.gain.linearRampToValueAtTime(peak, now + 0.014);
 
         const osc1 = audioCtx.createOscillator();
         const osc2 = audioCtx.createOscillator();
+        const g2 = audioCtx.createGain();
 
         if (state.soundType === 'piano') {
           osc1.type = 'triangle';
           osc2.type = 'sine';
           osc1.frequency.setValueAtTime(freq, now);
           osc2.frequency.setValueAtTime(freq * 2, now);
+          g2.gain.setValueAtTime(0.14, now);
         } else if (state.soundType === 'epiano') {
           osc1.type = 'sine';
           osc2.type = 'triangle';
           osc1.frequency.setValueAtTime(freq, now);
-          osc2.frequency.setValueAtTime(freq * 3, now);
+          osc2.frequency.setValueAtTime(freq * 2, now);
+          g2.gain.setValueAtTime(0.10, now);
         } else {
-          osc1.type = 'sawtooth';
-          osc2.type = 'triangle';
+          osc1.type = 'triangle';
+          osc2.type = 'sine';
           osc1.frequency.setValueAtTime(freq, now);
-          osc2.frequency.setValueAtTime(freq * 1.005, now);
+          osc2.frequency.setValueAtTime(freq * 1.002, now);
+          g2.gain.setValueAtTime(0.18, now);
         }
 
-        const g2 = audioCtx.createGain();
-        g2.gain.setValueAtTime(state.soundType === 'piano' ? 0.25 : 0.16, now);
-
-        osc1.connect(master);
+        osc1.connect(filter);
         osc2.connect(g2);
-        g2.connect(master);
-        master.connect(audioCtx.destination);
+        g2.connect(filter);
+        filter.connect(master);
+        master.connect(masterBus || audioCtx.destination);
 
         osc1.start(now);
         osc2.start(now);
 
-        activeVoices.set(noteId, { osc1, osc2, master });
+        activeVoices.set(noteId, { osc1, osc2, filter, master });
       }
 
       function stopTone(noteId, immediate = false) {
         const voice = activeVoices.get(noteId);
         if (!voice || !audioCtx) return;
+        activeVoices.delete(noteId);
 
         const now = audioCtx.currentTime;
-        const rel = immediate ? 0.015 : (state.sustain ? 0.45 : 0.045);
+        const rel = immediate ? 0.012 : (state.sustain ? 0.32 : 0.025);
 
-        voice.master.gain.cancelScheduledValues(now);
-        voice.master.gain.setValueAtTime(Math.max(voice.master.gain.value, 0.0001), now);
-        voice.master.gain.linearRampToValueAtTime(0.0001, now + rel);
+        const g = voice.master.gain;
+        if (typeof g.cancelAndHoldAtTime === 'function') {
+          g.cancelAndHoldAtTime(now);
+        } else {
+          g.cancelScheduledValues(now);
+          g.setValueAtTime(Math.max(0.0001, state.volume * 0.14), now);
+        }
+        g.setTargetAtTime(0.0001, now, rel / 3.5);
 
-        const stopAt = now + rel + 0.015;
+        const stopAt = now + rel + 0.03;
         try {
           voice.osc1.stop(stopAt);
           voice.osc2.stop(stopAt);
         } catch (_) {}
 
-        activeVoices.delete(noteId);
+        setTimeout(() => {
+          try {
+            voice.osc1.disconnect();
+            voice.osc2.disconnect();
+            voice.filter.disconnect();
+            voice.master.disconnect();
+          } catch (_) {}
+        }, Math.ceil((rel + 0.06) * 1000));
       }
 
       function updateActiveDisplay() {
@@ -1637,24 +1680,68 @@
         activeNotesDisplay.textContent = names.length ? `Hang: ${names.join(' ')}` : 'Hang: —';
       }
 
+      function clearNoteTimers(noteId) {
+        const rt = noteRetriggerTimers.get(noteId);
+        if (rt) { clearTimeout(rt); noteRetriggerTimers.delete(noteId); }
+        const at = noteAutoCutTimers.get(noteId);
+        if (at) { clearTimeout(at); noteAutoCutTimers.delete(noteId); }
+      }
+
       function pressNote(noteId, midi, fromPlayback = false) {
+        const nowMs = performance.now();
+        const prevPressMs = lastNotePressAt.get(noteId);
+        const isRapidRepeat = !fromPlayback && prevPressMs !== undefined && (nowMs - prevPressMs) < 1000;
+        lastNotePressAt.set(noteId, nowMs);
+        clearNoteTimers(noteId);
+
         const prev = pressedNoteCounts.get(noteId) || 0;
         pressedNoteCounts.set(noteId, prev + 1);
 
         const el = pianoKeysEl.querySelector(`[data-note="${noteId}"]`);
         if (el) {
-          el.classList.add('active');
+          if (isRapidRepeat) {
+            el.classList.remove('active');
+            const rt = setTimeout(() => {
+              noteRetriggerTimers.delete(noteId);
+              if ((pressedNoteCounts.get(noteId) || 0) > 0) {
+                el.classList.add('active');
+              }
+            }, 35);
+            noteRetriggerTimers.set(noteId, rt);
+          } else {
+            el.classList.add('active');
+          }
           if (fromPlayback) scrollKeyIntoViewIfNeeded(el);
         }
 
-        if (prev === 0) {
+        if (prev === 0 || isRapidRepeat) {
+          if (isRapidRepeat) {
+            stopTone(noteId, true);
+            if (state.isRecording && !fromPlayback) {
+              state.recordedEvents.push({
+                type: 'up',
+                noteId,
+                t: Math.max(0, nowMs - state.recStartTime - 15)
+              });
+            }
+          }
           playTone(noteId, midi);
+          if (isRapidRepeat && !state.sustain) {
+            // Keep rapid sub-second repeats crisp and separated even if held
+            const cutTimer = setTimeout(() => {
+              noteAutoCutTimers.delete(noteId);
+              if ((pressedNoteCounts.get(noteId) || 0) > 0 && activeVoices.has(noteId)) {
+                stopTone(noteId, false);
+              }
+            }, 145);
+            noteAutoCutTimers.set(noteId, cutTimer);
+          }
           if (state.isRecording && !fromPlayback) {
             state.recordedEvents.push({
               type: 'down',
               noteId,
               midi,
-              t: performance.now() - state.recStartTime
+              t: nowMs - state.recStartTime
             });
             updateRecInfo();
           }
@@ -1679,6 +1766,7 @@
       }
 
       function releaseNote(noteId, fromPlayback = false) {
+        clearNoteTimers(noteId);
         const prev = pressedNoteCounts.get(noteId) || 0;
         if (prev <= 1) {
           pressedNoteCounts.delete(noteId);
