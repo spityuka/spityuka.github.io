@@ -2165,10 +2165,21 @@
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
         if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
         const code = e.code;
-        if (state.instrumentMode === 'drum' && code in DRUM_CODE_MAP) {
-          e.preventDefault();
-          triggerDrumPad(DRUM_CODE_MAP[code]);
-          return;
+        if (state.instrumentMode === 'drum') {
+          if (code in DRUM_CODE_MAP) {
+            e.preventDefault();
+            triggerDrumPad(DRUM_CODE_MAP[code]);
+            return;
+          }
+          const digitMap = {
+            Digit1: 'kick', Digit2: 'snare', Digit3: 'hihat', Digit4: 'openhat',
+            Digit5: 'tom1', Digit6: 'tom2', Digit7: 'floor_tom'
+          };
+          if (code in digitMap) {
+            e.preventDefault();
+            triggerDrumPad(digitMap[code]);
+            return;
+          }
         }
         if (!(code in CODE_TO_SEMITONE)) return;
         const offset = CODE_TO_SEMITONE[code];
@@ -2522,33 +2533,34 @@
       }
 
       const DRUM_PIANO_KEYS = [
-        // Octave 1 (Z-row): C..B
-        { id: 'kick', label: 'Kick', short: 'Kick', note: 'C', oct: 3, black: false, code: 'KeyZ', keyLabel: 'Z' },
+        // Octave 1 (C3..B3): 7 white keys (1..7) + black keys
+        { id: 'kick', label: 'Kick', short: 'Kick', note: 'C', oct: 3, black: false, code: 'KeyZ', keyLabel: '1' },
         { id: 'rimshot', label: 'Rimshot', short: 'Rim', note: 'C#', oct: 3, black: true, code: 'KeyS', keyLabel: 'S' },
-        { id: 'snare', label: 'Snare', short: 'Snare', note: 'D', oct: 3, black: false, code: 'KeyX', keyLabel: 'X' },
+        { id: 'snare', label: 'Snare', short: 'Snare', note: 'D', oct: 3, black: false, code: 'KeyX', keyLabel: '2' },
         { id: 'clap', label: 'Clap', short: 'Clap', note: 'D#', oct: 3, black: true, code: 'KeyD', keyLabel: 'D' },
-        { id: 'hihat', label: 'Hi-Hat', short: 'Hat', note: 'E', oct: 3, black: false, code: 'KeyC', keyLabel: 'C' },
-        { id: 'openhat', label: 'Open Hat', short: 'Open', note: 'F', oct: 3, black: false, code: 'KeyV', keyLabel: 'V' },
+        { id: 'hihat', label: 'Hi-Hat', short: 'Hat', note: 'E', oct: 3, black: false, code: 'KeyC', keyLabel: '3' },
+        { id: 'openhat', label: 'Open Hat', short: 'Open', note: 'F', oct: 3, black: false, code: 'KeyV', keyLabel: '4' },
         { id: 'cowbell', label: 'Cowbell', short: 'Bell', note: 'F#', oct: 3, black: true, code: 'KeyG', keyLabel: 'G' },
-        { id: 'tom1', label: 'Tom 1', short: 'Tom1', note: 'G', oct: 3, black: false, code: 'KeyB', keyLabel: 'B' },
+        { id: 'tom1', label: 'Tom 1', short: 'Tom1', note: 'G', oct: 3, black: false, code: 'KeyB', keyLabel: '5' },
         { id: 'ride', label: 'Ride', short: 'Ride', note: 'G#', oct: 3, black: true, code: 'KeyH', keyLabel: 'H' },
-        { id: 'tom2', label: 'Tom 2', short: 'Tom2', note: 'A', oct: 3, black: false, code: 'KeyN', keyLabel: 'N' },
+        { id: 'tom2', label: 'Tom 2', short: 'Tom2', note: 'A', oct: 3, black: false, code: 'KeyN', keyLabel: '6' },
         { id: 'crash', label: 'Crash', short: 'Crash', note: 'A#', oct: 3, black: true, code: 'KeyJ', keyLabel: 'J' },
-        { id: 'floor_tom', label: 'Floor Tom', short: 'Floor', note: 'B', oct: 3, black: false, code: 'KeyM', keyLabel: 'M' },
-        // Octave 2 (Q-row): C..C (repeat for easy 2-hand drumming)
-        { id: 'kick', label: 'Kick', short: 'Kick', note: 'C', oct: 4, black: false, code: 'KeyQ', keyLabel: 'Q' },
+        { id: 'floor_tom', label: 'Floor Tom', short: 'Floor', note: 'B', oct: 3, black: false, code: 'KeyM', keyLabel: '7' },
+        // Octave 2 (C4..B4): same 7 white drums (1..7) one octave higher
+        { id: 'kick', label: 'Kick', short: 'Kick', note: 'C', oct: 4, black: false, code: 'KeyQ', keyLabel: '1' },
         { id: 'rimshot', label: 'Rimshot', short: 'Rim', note: 'C#', oct: 4, black: true, code: 'Digit2', keyLabel: '2' },
-        { id: 'snare', label: 'Snare', short: 'Snare', note: 'D', oct: 4, black: false, code: 'KeyW', keyLabel: 'W' },
+        { id: 'snare', label: 'Snare', short: 'Snare', note: 'D', oct: 4, black: false, code: 'KeyW', keyLabel: '2' },
         { id: 'clap', label: 'Clap', short: 'Clap', note: 'D#', oct: 4, black: true, code: 'Digit3', keyLabel: '3' },
-        { id: 'hihat', label: 'Hi-Hat', short: 'Hat', note: 'E', oct: 4, black: false, code: 'KeyE', keyLabel: 'E' },
-        { id: 'openhat', label: 'Open Hat', short: 'Open', note: 'F', oct: 4, black: false, code: 'KeyR', keyLabel: 'R' },
+        { id: 'hihat', label: 'Hi-Hat', short: 'Hat', note: 'E', oct: 4, black: false, code: 'KeyE', keyLabel: '3' },
+        { id: 'openhat', label: 'Open Hat', short: 'Open', note: 'F', oct: 4, black: false, code: 'KeyR', keyLabel: '4' },
         { id: 'cowbell', label: 'Cowbell', short: 'Bell', note: 'F#', oct: 4, black: true, code: 'Digit5', keyLabel: '5' },
-        { id: 'tom1', label: 'Tom 1', short: 'Tom1', note: 'G', oct: 4, black: false, code: 'KeyT', keyLabel: 'T' },
+        { id: 'tom1', label: 'Tom 1', short: 'Tom1', note: 'G', oct: 4, black: false, code: 'KeyT', keyLabel: '5' },
         { id: 'ride', label: 'Ride', short: 'Ride', note: 'G#', oct: 4, black: true, code: 'Digit6', keyLabel: '6' },
-        { id: 'tom2', label: 'Tom 2', short: 'Tom2', note: 'A', oct: 4, black: false, code: 'KeyY', keyLabel: 'Y' },
+        { id: 'tom2', label: 'Tom 2', short: 'Tom2', note: 'A', oct: 4, black: false, code: 'KeyY', keyLabel: '6' },
         { id: 'crash', label: 'Crash', short: 'Crash', note: 'A#', oct: 4, black: true, code: 'Digit7', keyLabel: '7' },
-        { id: 'floor_tom', label: 'Floor Tom', short: 'Floor', note: 'B', oct: 4, black: false, code: 'KeyU', keyLabel: 'U' },
-        { id: 'crash', label: 'Crash', short: 'Crash', note: 'C', oct: 5, black: false, code: 'KeyI', keyLabel: 'I' }
+        { id: 'floor_tom', label: 'Floor Tom', short: 'Floor', note: 'B', oct: 4, black: false, code: 'KeyU', keyLabel: '7' },
+        // Octave 3 (C5): 1
+        { id: 'kick', label: 'Kick', short: 'Kick', note: 'C', oct: 5, black: false, code: 'KeyI', keyLabel: '1' }
       ];
       const DRUM_CODE_MAP = Object.fromEntries(DRUM_PIANO_KEYS.map(p => [p.code, p.id]));
 
@@ -2615,7 +2627,7 @@
         drumPadsContainer.classList.toggle('open', isDrum);
         if (octJumpGroup) octJumpGroup.style.display = isDrum ? 'none' : 'flex';
         octaveMinimapSlider.parentElement.style.display = isDrum ? 'none' : 'block';
-        visibleRangeDisplay.textContent = isDrum ? 'Dobkészlet (zongora-kiosztás • fizikai zongora is)' : 'Látható: C3–C6 (37)';
+        visibleRangeDisplay.textContent = isDrum ? 'Dobkészlet (1–7 oktávonként • fizikai zongora is)' : 'Látható: C3–C6 (37)';
       }
 
       modePianoBtn.addEventListener('click', () => setInstrumentMode('piano'));
