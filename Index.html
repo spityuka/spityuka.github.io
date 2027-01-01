@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>37 billentyűs HTML Zongora (C3–C6) — v23</title>
+  <title>37 billentyűs HTML Zongora (C3–C6) — v24</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -959,7 +959,7 @@
   <div class="app">
     <div class="card">
       <div class="header-top">
-        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v23</span></div>
+        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v24</span></div>
         <div class="active-notes" id="activeNotesDisplay">Hang: —</div>
       </div>
 
@@ -1057,6 +1057,7 @@
               <div>Frekvencia: <b id="micFreqDisplay">— Hz</b></div>
               <div>Eltérés: <b id="micCentsDisplay">— cent</b></div>
               <div>Eltolás (C4 ref): <b id="micOffsetDisplay">0 cent</b></div>
+              <div>Többhang (FFT, kísérleti): <b id="micPolyNotes">—</b></div>
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
@@ -1442,6 +1443,7 @@
       const fixCtoFBtn = document.getElementById('fixCtoFBtn');
       const resetAllCalBtn = document.getElementById('resetAllCalBtn');
       const micGateModeBtn = document.getElementById('micGateModeBtn');
+      const micPolyNotes = document.getElementById('micPolyNotes');
 
       const MIC_CAL_KEY = 'html_piano_mic_cal_v1';
       const micState = {
@@ -1470,7 +1472,9 @@
         peakRms: 0,
         lastNoteOnAt: 0,
         lastNoteFreq: 0,
-        retriggerHoldFrames: 0
+        retriggerHoldFrames: 0,
+        polyAnalyser: null,
+        polyFreqBuf: null
       };
 
       try {
@@ -2998,7 +3002,46 @@
         }
       }
 
-      function freqToNoteInfo(freq) {
+
+      function detectPolyNotesFFT() {
+        if (!micState.polyAnalyser || !micState.polyFreqBuf || !audioCtx) return [];
+        micState.polyAnalyser.getFloatFrequencyData(micState.polyFreqBuf);
+        const nyquist = audioCtx.sampleRate / 2;
+        const bins = micState.polyFreqBuf;
+        const binHz = nyquist / bins.length;
+        const candidates = [];
+
+        for (let midi = 48; midi <= 84; midi++) {
+          const f0 = midiToFreq(midi) * Math.pow(2, micState.centsOffset / 1200);
+          const b1 = Math.round(f0 / binHz);
+          if (b1 < 2 || b1 >= bins.length - 2) continue;
+          const mag1 = Math.max(bins[b1 - 1], bins[b1], bins[b1 + 1]);
+          if (mag1 < -68) continue;
+
+          const b2 = Math.round((f0 * 2) / binHz);
+          const b3 = Math.round((f0 * 3) / binHz);
+          const mag2 = b2 < bins.length ? bins[b2] : -120;
+          const mag3 = b3 < bins.length ? bins[b3] : -120;
+
+          const score = mag1 * 0.65 + Math.max(-90, mag2) * 0.22 + Math.max(-95, mag3) * 0.13;
+          const noteName = NOTE_NAMES[((midi % 12) + 12) % 12];
+          const octave = Math.floor(midi / 12) - 1;
+          candidates.push({ midi, noteId: `${noteName}${octave}`, score, mag1 });
+        }
+
+        candidates.sort((a, b) => b.score - a.score);
+        const picked = [];
+        for (const c of candidates) {
+          if (picked.some(p => Math.abs(p.midi - c.midi) === 12 || Math.abs(p.midi - c.midi) === 7 || Math.abs(p.midi - c.midi) === 0)) {
+            continue;
+          }
+          picked.push(c);
+          if (picked.length >= 3) break;
+        }
+        return picked.map(p => p.noteId);
+      }
+
+            function freqToNoteInfo(freq) {
         const correctedFreq = freq * Math.pow(2, -micState.centsOffset / 1200);
         const { low, high, isCustom } = getEffectiveRangeFreqs();
         if (isCustom) {
@@ -3126,6 +3169,10 @@
           micDetectedNote.textContent = info.noteId;
           micFreqDisplay.textContent = `${freq.toFixed(1)} Hz`;
           micCentsDisplay.textContent = `${info.cents >= 0 ? '+' : ''}${info.cents} cent`;
+          if (micPolyNotes) {
+            const poly = detectPolyNotesFFT();
+            micPolyNotes.textContent = poly.length ? poly.join(', ') : info.noteId;
+          }
 
           // Track peak RMS for the current note and release early when energy drops sharply (prevents long tails on high notes)
           if (rms > micState.peakRms) micState.peakRms = rms;
@@ -3190,6 +3237,7 @@
             }
           }
         } else {
+          if (micPolyNotes && rawRms < micState.gateRms * 0.25) micPolyNotes.textContent = '—';
           micState.silenceFrames++;
           if (micState.silenceFrames > 1) {
             micState.stableNote = null;
@@ -3280,6 +3328,12 @@
           micState.buf = new Float32Array(micState.analyser.fftSize);
           micState.source.connect(micState.analyser);
 
+          micState.polyAnalyser = audioCtx.createAnalyser();
+          micState.polyAnalyser.fftSize = 8192;
+          micState.polyAnalyser.smoothingTimeConstant = 0.55;
+          micState.polyFreqBuf = new Float32Array(micState.polyAnalyser.frequencyBinCount);
+          micState.source.connect(micState.polyAnalyser);
+
           micState.on = true;
           micState.playSynthOnMic = true;
           micSoundBtn.classList.add('active');
@@ -3326,6 +3380,9 @@
         }
         micState.source = null;
         micState.analyser = null;
+        micState.polyAnalyser = null;
+        micState.polyFreqBuf = null;
+        if (micPolyNotes) micPolyNotes.textContent = '—';
         micPowerBtn.classList.remove('active');
         micPowerBtn.innerHTML = `<span class="dot" id="micDot"></span>Mikrofon: KI`;
         micDetectedNote.textContent = '—';
