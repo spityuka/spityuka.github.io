@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>37 billentyűs HTML Zongora (C3–C6) — v20</title>
+  <title>37 billentyűs HTML Zongora (C3–C6) — v21</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -959,7 +959,7 @@
   <div class="app">
     <div class="card">
       <div class="header-top">
-        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v20</span></div>
+        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v21</span></div>
         <div class="active-notes" id="activeNotesDisplay">Hang: —</div>
       </div>
 
@@ -2944,8 +2944,8 @@
         }
         const freq = sampleRate / T0;
         if (!Number.isFinite(freq) || freq < 55 || freq > 1600) return { freq: -1, rms };
-        // Frequency-aware gate: low notes need ~0.58x gate, high notes ~1.22x gate
-        const octFactor = Math.min(1.30, Math.max(0.55, 0.55 + Math.log2(Math.max(65, freq) / 130) * 0.25));
+        // Frequency-aware gate centered around ~0.43 at C4: lower for low notes, higher for high notes
+        const octFactor = Math.min(1.30, Math.max(0.58, 1 + Math.log2(Math.max(65, freq) / 261.63) * 0.22));
         const effGate = baseGate * octFactor;
         if (rms < effGate) return { freq: -1, rms };
         return { freq, rms };
@@ -3083,11 +3083,14 @@
         rawRms = Math.sqrt(rawRms / micState.buf.length);
 
         if (micState.autoGate && !micState.calibrating) {
-          // Track ambient noise floor slowly and adapt threshold to volume/room level
+          // Track ambient noise floor slowly and anchor autoGate around 0.43
           const targetFloor = Math.min(rawRms, micState.noiseFloorRms * 1.15 + 0.005);
           micState.noiseFloorRms = micState.noiseFloorRms * 0.96 + targetFloor * 0.04;
-          const adaptiveGate = Math.min(0.35, Math.max(0.02, micState.noiseFloorRms * 2.4 + 0.015));
-          micState.gateRms = Number(adaptiveGate.toFixed(2));
+          const anchorGate = 0.43;
+          const floorAdjust = Math.min(0.08, Math.max(-0.08, (micState.noiseFloorRms - 0.02) * 1.2));
+          const adaptiveGate = Math.min(0.65, Math.max(0.25, anchorGate + floorAdjust));
+          const smoothedGate = micState.gateRms * 0.9 + adaptiveGate * 0.1;
+          micState.gateRms = Number(smoothedGate.toFixed(2));
           micGateSlider.value = Math.round(micState.gateRms * 100);
           micGateVal.textContent = micState.gateRms.toFixed(2);
           micMeterGate.style.left = `${Math.min(100, (micState.gateRms / 0.85) * 100)}%`;
@@ -3370,8 +3373,8 @@
         micState.customLowFreq = null;
         micState.customHighFreq = null;
         micState.rangeCaptureTarget = null;
-        micState.gateRms = 0.08;
-        micGateSlider.value = 8;
+        micState.gateRms = 0.43;
+        micGateSlider.value = 43;
         updateMicGateUI();
         updateRangeCalUI();
         saveMicCal();
