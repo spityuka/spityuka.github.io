@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>37 billentyűs HTML Zongora (C3–C6) — v17</title>
+  <title>37 billentyűs HTML Zongora (C3–C6) — v18</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -959,7 +959,7 @@
   <div class="app">
     <div class="card">
       <div class="header-top">
-        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v17</span></div>
+        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v18</span></div>
         <div class="active-notes" id="activeNotesDisplay">Hang: —</div>
       </div>
 
@@ -1648,18 +1648,19 @@
         activeVoices.delete(noteId);
 
         const now = audioCtx.currentTime;
-        const rel = immediate ? 0.012 : (state.sustain ? 0.32 : 0.025);
+        const rel = immediate ? 0.008 : (state.sustain ? 0.28 : 0.014);
 
         const g = voice.master.gain;
+        const curVal = Math.max(0.0001, g.value || state.volume * 0.22);
         if (typeof g.cancelAndHoldAtTime === 'function') {
           g.cancelAndHoldAtTime(now);
         } else {
           g.cancelScheduledValues(now);
-          g.setValueAtTime(Math.max(0.0001, state.volume * 0.14), now);
         }
-        g.setTargetAtTime(0.0001, now, rel / 3.5);
+        g.setValueAtTime(curVal, now);
+        g.linearRampToValueAtTime(0.00005, now + rel);
 
-        const stopAt = now + rel + 0.03;
+        const stopAt = now + rel + 0.015;
         try {
           voice.osc1.stop(stopAt);
           voice.osc2.stop(stopAt);
@@ -1672,7 +1673,7 @@
             voice.filter.disconnect();
             voice.master.disconnect();
           } catch (_) {}
-        }, Math.ceil((rel + 0.06) * 1000));
+        }, Math.ceil((rel + 0.04) * 1000));
       }
 
       function updateActiveDisplay() {
@@ -3128,7 +3129,7 @@
           }
         } else {
           micState.silenceFrames++;
-          if (micState.silenceFrames > 5) {
+          if (micState.silenceFrames > 2) {
             micState.stableNote = null;
             micState.stableCount = 0;
             micState.calWaitRelease = false;
