@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>37 billentyűs HTML Zongora (C3–C6) — v25</title>
+  <title>37 billentyűs HTML Zongora (C3–C6) — v27</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -959,7 +959,7 @@
   <div class="app">
     <div class="card">
       <div class="header-top">
-        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v25</span></div>
+        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v27</span></div>
         <div class="active-notes" id="activeNotesDisplay">Hang: —</div>
       </div>
 
@@ -1279,7 +1279,7 @@
       </div>
 
       <div class="hint">
-        Húzd a fenti <b>Oktáv csúszkát</b> az oktávváltáshoz • A billentyűkön akkordokat és glissandót játszhatsz. Számítógép: <b>A S D F G H J K</b> fehér • <b>W E T Y U</b> fekete
+        Húzd a fenti <b>Oktáv csúszkát</b> az oktávváltáshoz • A billentyűkön akkordokat és glissandót játszhatsz. Teljes 37 hang (PC): <b>Z X C V B N M</b> (C3–B3), <b>Q W E R T Y U</b> (C4–B4), <b>I O P [ ] - RET</b> (C5–C6) + félhangok
       </div>
     </div>
   </div>
@@ -1290,12 +1290,20 @@
       const WHITE_OFFSETS = [0, 2, 4, 5, 7, 9, 11];
       const BLACK_MAP = { 0: 'C#', 2: 'D#', 5: 'F#', 7: 'G#', 9: 'A#' };
 
-      const KEYBOARD_MAP = {
-        a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12
+      // Full 37-key (C3..C6) PC keyboard mapping using physical e.code so layout differences never break keys
+      const CODE_TO_SEMITONE = {
+        // Row 1 (Z-row): C3..B3 (0..11)
+        KeyZ: 0, KeyS: 1, KeyX: 2, KeyD: 3, KeyC: 4, KeyV: 5, KeyG: 6, KeyB: 7, KeyH: 8, KeyN: 9, KeyJ: 10, KeyM: 11,
+        // Row 2 (Q-row): C4..B4 (12..23)
+        KeyQ: 12, Digit2: 13, KeyW: 14, Digit3: 15, KeyE: 16, KeyR: 17, Digit5: 18, KeyT: 19, Digit6: 20, KeyY: 21, Digit7: 22, KeyU: 23,
+        // Row 3 (I-row): C5..C6 (24..36)
+        KeyI: 24, Digit9: 25, KeyO: 26, Digit0: 27, KeyP: 28, BracketLeft: 29, Equal: 30, BracketRight: 31, Backspace: 32, Backslash: 33, Minus: 34, Quote: 35, Enter: 36
       };
-      const REVERSE_KBD = Object.fromEntries(
-        Object.entries(KEYBOARD_MAP).map(([k, v]) => [v, k.toUpperCase()])
-      );
+      const SEMITONE_TO_LABEL = {
+        0: 'Z', 1: 'S', 2: 'X', 3: 'D', 4: 'C', 5: 'V', 6: 'G', 7: 'B', 8: 'H', 9: 'N', 10: 'J', 11: 'M',
+        12: 'Q', 13: '2', 14: 'W', 15: '3', 16: 'E', 17: 'R', 18: '5', 19: 'T', 20: '6', 21: 'Y', 22: '7', 23: 'U',
+        24: 'I', 25: '9', 26: 'O', 27: '0', 28: 'P', 29: '[', 30: '=', 31: ']', 32: 'BKSP', 33: '\\', 34: '-', 35: "'", 36: 'RET'
+      };
 
       const DEFAULT_SONGS = [
         {
@@ -1611,17 +1619,19 @@
         filter.frequency.setValueAtTime(cutoff, now);
         filter.Q.setValueAtTime(0.7, now);
 
-        // Low-end compensation so low C (e.g. C3) feels balanced against high C (C6)
-        const lowBoost = Math.min(1.55, Math.max(1.0, Math.pow(261.63 / Math.max(65, freq), 0.34)));
+        // Stronger low-end compensation so low notes (C3..B3) match the perceived loudness of C4..C6
+        const lowBoost = freq < 261.63
+          ? Math.min(2.6, Math.max(1.0, Math.pow(261.63 / Math.max(65, freq), 0.85)))
+          : 1.0;
         const subOsc = audioCtx.createOscillator();
         const subGain = audioCtx.createGain();
-        const subLevel = freq < 220 ? Math.min(0.24, ((220 - freq) / 160) * 0.24) : 0;
+        const subLevel = freq < 260 ? Math.min(0.48, ((260 - freq) / 140) * 0.48) : 0;
         subOsc.type = 'sine';
         subOsc.frequency.setValueAtTime(freq, now);
         subGain.gain.setValueAtTime(subLevel, now);
 
         const master = audioCtx.createGain();
-        const peak = Math.max(0.0001, state.volume * 0.28 * lowBoost);
+        const peak = Math.min(0.95, Math.max(0.0001, state.volume * 0.28 * lowBoost));
         master.gain.setValueAtTime(0.0001, now);
         master.gain.linearRampToValueAtTime(peak, now + 0.014);
 
@@ -1896,11 +1906,11 @@
 
       function updateKbdLabels() {
         const allKeys = pianoKeysEl.querySelectorAll('[data-midi]');
-        const baseMidi = (state.kbdBaseOctave + 1) * 12;
+        const baseMidi = (state.startOctave + 1) * 12;
         allKeys.forEach(el => {
           const midi = parseInt(el.dataset.midi, 10);
           const offset = midi - baseMidi;
-          const label = offset >= 0 ? (REVERSE_KBD[offset] || '') : '';
+          const label = (offset >= 0 && offset <= 36) ? (SEMITONE_TO_LABEL[offset] || '') : '';
           let kbdEl = el.querySelector('.kbd-label');
           if (label) {
             if (!kbdEl) {
@@ -2019,24 +2029,26 @@
       window.addEventListener('keydown', (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
         if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-        const key = e.key.toLowerCase();
-        if (!(key in KEYBOARD_MAP)) return;
-        const offset = KEYBOARD_MAP[key];
-        const octave = state.kbdBaseOctave + Math.floor(offset / 12);
+        const code = e.code;
+        if (!(code in CODE_TO_SEMITONE)) return;
+        const offset = CODE_TO_SEMITONE[code];
+        const baseMidi = (state.startOctave + 1) * 12;
+        const midi = baseMidi + offset;
+        const octave = state.startOctave + Math.floor(offset / 12);
         const semitone = offset % 12;
         const noteId = `${NOTE_NAMES[semitone]}${octave}`;
-        const midi = (octave + 1) * 12 + semitone;
-        if (!activeKbdNotes.has(key)) {
-          activeKbdNotes.set(key, noteId);
+        if (code === 'Backspace' || code === 'Enter') e.preventDefault();
+        if (!activeKbdNotes.has(code)) {
+          activeKbdNotes.set(code, noteId);
           pressNote(noteId, midi);
         }
       });
 
       window.addEventListener('keyup', (e) => {
-        const key = e.key.toLowerCase();
-        if (activeKbdNotes.has(key)) {
-          const noteId = activeKbdNotes.get(key);
-          activeKbdNotes.delete(key);
+        const code = e.code;
+        if (activeKbdNotes.has(code)) {
+          const noteId = activeKbdNotes.get(code);
+          activeKbdNotes.delete(code);
           releaseNote(noteId);
         }
       });
