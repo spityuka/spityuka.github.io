@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>37 billentyűs HTML Zongora (C3–C6) — v27</title>
+  <title>37 billentyűs HTML Zongora (C3–C6) — v28</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -821,6 +821,101 @@
       align-self: center;
     }
 
+    .view-switch {
+      display: inline-flex;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .view-switch button {
+      border: none;
+      background: transparent;
+      padding: 5px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .view-switch button.active {
+      background: var(--accent-dark);
+      color: #fff;
+    }
+
+    .drum-pads-container {
+      display: none;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #020617;
+      margin-top: 8px;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .drum-pads-container.open {
+      display: grid;
+    }
+
+    @media (max-width: 640px) {
+      .drum-pads-container {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        padding: 8px;
+      }
+    }
+
+    .drum-pad {
+      min-height: 92px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: transform 0.05s, box-shadow 0.08s, border-color 0.08s, background 0.08s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .drum-pad:active, .drum-pad.active {
+      transform: translateY(2px) scale(0.98);
+      border-color: var(--accent);
+      background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.7);
+      color: #fff;
+    }
+
+    .drum-pad-name {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+    }
+
+    .drum-pad-kbd {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 7px;
+    }
+
+    .drum-pad.active .drum-pad-kbd {
+      color: #fff;
+      border-color: rgba(255,255,255,0.45);
+    }
+
     .hint {
       font-size: 11px;
       color: var(--muted);
@@ -959,7 +1054,7 @@
   <div class="app">
     <div class="card">
       <div class="header-top">
-        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v27</span></div>
+        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v28</span></div>
         <div class="active-notes" id="activeNotesDisplay">Hang: —</div>
       </div>
 
@@ -1005,6 +1100,12 @@
             <option value="4">4/4</option>
             <option value="3">3/4</option>
             <option value="2">2/4</option>
+          </select>
+          <select id="grooveSelect" title="Kíséret stílusa">
+            <option value="click">Csak klikk</option>
+            <option value="drums">Dob</option>
+            <option value="guitar">Gitár</option>
+            <option value="both" selected>Dob + Gitár</option>
           </select>
           <div class="beats" id="beatDots"></div>
         </div>
@@ -1256,12 +1357,18 @@
     <div class="card">
       <div class="nav-bar">
         <div class="nav-top">
-          <div class="jump-btns">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="view-switch" role="tablist" aria-label="Nézet váltás">
+              <button id="modePianoBtn" class="active" type="button">🎹 Zongora</button>
+              <button id="modeDrumBtn" type="button">🥁 Dob</button>
+            </div>
+            <div class="jump-btns" id="octJumpGroup">
             <span style="margin-right:4px;">Ugrás:</span>
             <button class="oct-jump-btn" data-jump-octave="3">C3</button>
             <button class="oct-jump-btn" data-jump-octave="4">C4</button>
             <button class="oct-jump-btn" data-jump-octave="5">C5</button>
             <button class="oct-jump-btn" data-jump-octave="6">C6</button>
+          </div>
           </div>
           <span id="visibleRangeDisplay">Látható: C3–C6 (37)</span>
         </div>
@@ -1277,6 +1384,7 @@
       <div class="piano-scroll-container" id="pianoScrollContainer" style="margin-top:8px;">
         <div class="piano-keys" id="pianoKeys"></div>
       </div>
+      <div class="drum-pads-container" id="drumPadsContainer" aria-label="Dobpadok"></div>
 
       <div class="hint">
         Húzd a fenti <b>Oktáv csúszkát</b> az oktávváltáshoz • A billentyűkön akkordokat és glissandót játszhatsz. Teljes 37 hang (PC): <b>Z X C V B N M</b> (C3–B3), <b>Q W E R T Y U</b> (C4–B4), <b>I O P [ ] - RET</b> (C5–C6) + félhangok
@@ -1353,6 +1461,8 @@
         metroOn: false,
         bpm: 100,
         timeSig: 4,
+        grooveMode: 'both',
+        instrumentMode: 'piano',
         currentBeat: 0,
         metroTimer: null,
         songs: [],
@@ -1388,6 +1498,11 @@
       const bpmPlus = document.getElementById('bpmPlus');
       const bpmValue = document.getElementById('bpmValue');
       const timeSigSelect = document.getElementById('timeSigSelect');
+      const grooveSelect = document.getElementById('grooveSelect');
+      const modePianoBtn = document.getElementById('modePianoBtn');
+      const modeDrumBtn = document.getElementById('modeDrumBtn');
+      const octJumpGroup = document.getElementById('octJumpGroup');
+      const drumPadsContainer = document.getElementById('drumPadsContainer');
       const beatDotsEl = document.getElementById('beatDots');
 
       const toggleSheetBtn = document.getElementById('toggleSheetBtn');
@@ -2030,6 +2145,11 @@
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
         if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
         const code = e.code;
+        if (state.instrumentMode === 'drum' && code in DRUM_CODE_MAP) {
+          e.preventDefault();
+          triggerDrumPad(DRUM_CODE_MAP[code]);
+          return;
+        }
         if (!(code in CODE_TO_SEMITONE)) return;
         const offset = CODE_TO_SEMITONE[code];
         const baseMidi = (state.startOctave + 1) * 12;
@@ -2174,6 +2294,223 @@
         osc.stop(now + 0.05);
       }
 
+      // --- Drum synthesizer (Kick, Snare, Hi-Hat, Open Hat, Tom 1, Tom 2, Crash, Clap) ---
+      let noiseBuffer = null;
+      function getNoiseBuffer() {
+        ensureAudio();
+        if (noiseBuffer) return noiseBuffer;
+        const sampleRate = audioCtx.sampleRate;
+        const len = Math.floor(sampleRate * 0.6);
+        const buf = audioCtx.createBuffer(1, len, sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        noiseBuffer = buf;
+        return buf;
+      }
+
+      function playDrum(id, volScale = 1.0) {
+        ensureAudio();
+        const now = audioCtx.currentTime;
+        const v = Math.max(0.01, state.volume * volScale);
+        const out = masterBus || audioCtx.destination;
+
+        if (id === 'kick') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+          gain.gain.setValueAtTime(v * 0.85, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.connect(gain);
+          gain.connect(out);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        } else if (id === 'snare') {
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = getNoiseBuffer();
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'highpass';
+          filter.frequency.setValueAtTime(900, now);
+          const nGain = audioCtx.createGain();
+          nGain.gain.setValueAtTime(v * 0.42, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          noise.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(out);
+          noise.start(now);
+          noise.stop(now + 0.18);
+
+          const body = audioCtx.createOscillator();
+          const bGain = audioCtx.createGain();
+          body.type = 'triangle';
+          body.frequency.setValueAtTime(185, now);
+          body.frequency.exponentialRampToValueAtTime(95, now + 0.08);
+          bGain.gain.setValueAtTime(v * 0.38, now);
+          bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+          body.connect(bGain);
+          bGain.connect(out);
+          body.start(now);
+          body.stop(now + 0.12);
+        } else if (id === 'hihat' || id === 'openhat') {
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = getNoiseBuffer();
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'highpass';
+          filter.frequency.setValueAtTime(6500, now);
+          const gain = audioCtx.createGain();
+          const dur = id === 'openhat' ? 0.24 : 0.055;
+          gain.gain.setValueAtTime(v * (id === 'openhat' ? 0.28 : 0.22), now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(out);
+          noise.start(now);
+          noise.stop(now + dur + 0.02);
+        } else if (id === 'tom1' || id === 'tom2') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const startF = id === 'tom1' ? 210 : 145;
+          const endF = id === 'tom1' ? 110 : 75;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(startF, now);
+          osc.frequency.exponentialRampToValueAtTime(endF, now + 0.18);
+          gain.gain.setValueAtTime(v * 0.55, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(gain);
+          gain.connect(out);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (id === 'crash') {
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = getNoiseBuffer();
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(4800, now);
+          filter.Q.setValueAtTime(0.6, now);
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(v * 0.36, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(out);
+          noise.start(now);
+          noise.stop(now + 0.58);
+        } else if (id === 'clap') {
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = getNoiseBuffer();
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1600, now);
+          filter.Q.setValueAtTime(1.2, now);
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(v * 0.35, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(out);
+          noise.start(now);
+          noise.stop(now + 0.15);
+        }
+      }
+
+      // Simple acoustic-like guitar strum for rhythmic backing
+      const GUITAR_CHORDS = [
+        [130.81, 164.81, 196.00, 261.63], // C
+        [196.00, 246.94, 293.66, 392.00], // G
+        [220.00, 261.63, 329.63, 440.00], // Am
+        [174.61, 220.00, 261.63, 349.23]  // F
+      ];
+
+      function playGuitarStrum(chordIdx, accent = false) {
+        ensureAudio();
+        const now = audioCtx.currentTime;
+        const notes = GUITAR_CHORDS[chordIdx % GUITAR_CHORDS.length];
+        const out = masterBus || audioCtx.destination;
+        const baseVol = Math.max(0.01, state.volume * (accent ? 0.16 : 0.10));
+
+        notes.forEach((freq, i) => {
+          const t = now + i * 0.016;
+          const osc = audioCtx.createOscillator();
+          const filter = audioCtx.createBiquadFilter();
+          const gain = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, t);
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(accent ? 2100 : 1450, t);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(baseVol, t + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(out);
+          osc.start(t);
+          osc.stop(t + 0.30);
+        });
+      }
+
+      const DRUM_PADS = [
+        { id: 'kick', label: 'Kick (Lábdob)', code: 'KeyZ', keyLabel: 'Z' },
+        { id: 'snare', label: 'Snare (Pergő)', code: 'KeyX', keyLabel: 'X' },
+        { id: 'hihat', label: 'Hi-Hat (Zárt)', code: 'KeyC', keyLabel: 'C' },
+        { id: 'openhat', label: 'Open Hat', code: 'KeyV', keyLabel: 'V' },
+        { id: 'tom1', label: 'Tom 1 (Magas)', code: 'KeyA', keyLabel: 'A' },
+        { id: 'tom2', label: 'Tom 2 (Mély)', code: 'KeyS', keyLabel: 'S' },
+        { id: 'clap', label: 'Clap (Taps)', code: 'KeyD', keyLabel: 'D' },
+        { id: 'crash', label: 'Crash (Cintányér)', code: 'KeyF', keyLabel: 'F' }
+      ];
+      const DRUM_CODE_MAP = Object.fromEntries(DRUM_PADS.map(p => [p.code, p.id]));
+
+      function renderDrumPads() {
+        if (!drumPadsContainer) return;
+        drumPadsContainer.innerHTML = '';
+        DRUM_PADS.forEach(pad => {
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'drum-pad';
+          el.dataset.drum = pad.id;
+          el.innerHTML = `<span class="drum-pad-name">${pad.label}</span><span class="drum-pad-kbd">${pad.keyLabel}</span>`;
+          el.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            triggerDrumPad(pad.id);
+          });
+          drumPadsContainer.appendChild(el);
+        });
+      }
+
+      function triggerDrumPad(drumId) {
+        playDrum(drumId, 0.95);
+        const el = drumPadsContainer ? drumPadsContainer.querySelector(`[data-drum="${drumId}"]`) : null;
+        if (el) {
+          el.classList.add('active');
+          setTimeout(() => el.classList.remove('active'), 110);
+        }
+        activeNotesDisplay.textContent = `Dob: ${drumId.toUpperCase()}`;
+      }
+
+      function setInstrumentMode(mode) {
+        state.instrumentMode = mode;
+        const isDrum = mode === 'drum';
+        modePianoBtn.classList.toggle('active', !isDrum);
+        modeDrumBtn.classList.toggle('active', isDrum);
+        pianoScrollEl.style.display = isDrum ? 'none' : 'block';
+        drumPadsContainer.classList.toggle('open', isDrum);
+        if (octJumpGroup) octJumpGroup.style.display = isDrum ? 'none' : 'flex';
+        octaveMinimapSlider.parentElement.style.display = isDrum ? 'none' : 'block';
+        visibleRangeDisplay.textContent = isDrum ? 'Dobkészlet (8 pad • Z X C V / A S D F)' : 'Látható: C3–C6 (37)';
+      }
+
+      modePianoBtn.addEventListener('click', () => setInstrumentMode('piano'));
+      modeDrumBtn.addEventListener('click', () => {
+        setInstrumentMode('drum');
+        renderDrumPads();
+      });
+
+      grooveSelect.addEventListener('change', (e) => {
+        state.grooveMode = e.target.value;
+      });
+
+      let metroBarCount = 0;
       function tickMetro() {
         const dots = beatDotsEl.querySelectorAll('.beat-dot');
         dots.forEach((d, idx) => {
@@ -2181,14 +2518,36 @@
           d.classList.toggle('now', now);
           d.classList.toggle('accent', now && idx === 0);
         });
-        playClick(state.currentBeat === 0);
-        state.currentBeat = (state.currentBeat + 1) % state.timeSig;
+
+        const beat = state.currentBeat;
+        const mode = state.grooveMode || 'both';
+        const barIdx = metroBarCount;
+
+        if (mode === 'click') {
+          playClick(beat === 0);
+        } else {
+          if (mode === 'drums' || mode === 'both') {
+            playDrum('hihat', beat === 0 ? 0.45 : 0.30);
+            if (beat === 0) playDrum('kick', 0.65);
+            else if (state.timeSig === 4 && beat === 2) playDrum('kick', 0.50);
+            if ((state.timeSig === 4 && (beat === 1 || beat === 3)) || (state.timeSig !== 4 && beat === 1)) {
+              playDrum('snare', 0.48);
+            }
+          }
+          if (mode === 'guitar' || mode === 'both') {
+            playGuitarStrum(barIdx % 4, beat === 0);
+          }
+        }
+
+        state.currentBeat = (beat + 1) % state.timeSig;
+        if (state.currentBeat === 0) metroBarCount++;
       }
 
       function restartMetro() {
         if (state.metroTimer) clearInterval(state.metroTimer);
         if (!state.metroOn) return;
         state.currentBeat = 0;
+        metroBarCount = 0;
         tickMetro();
         state.metroTimer = setInterval(tickMetro, 60000 / state.bpm);
       }
@@ -3838,6 +4197,7 @@
         const open = twoHandBody.classList.toggle('open');
         toggleTwoHandBtn.textContent = open ? '🙌 Kétkezes gyakorlás bezárása' : '🙌 Kétkezes gyakorlás megnyitása';
         renderTwoHandPreset();
+        renderDrumPads();
       });
       twoHandPresetSelect.addEventListener('change', () => {
         twoHandState.stepIdx = 0;
