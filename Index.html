@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>PIANO V1Beta — 37 billentyűs HTML Zongora</title>
+  <title>PIANO v2Beta — 37 billentyűs HTML Zongora</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -1125,13 +1125,21 @@
       }
     }
 
+
+    @keyframes v2Shimmer {
+      0%, 100% { filter: hue-rotate(0deg) saturate(1); }
+      50% { filter: hue-rotate(140deg) saturate(1.6); }
+    }
+    .v2-shimmer {
+      animation: v2Shimmer 1.4s ease-in-out 2;
+    }
   </style>
 </head>
 <body>
   <div class="app">
     <div class="card">
       <div class="header-top">
-        <div class="title">🎹 PIANO <span class="beta-badge">V1Beta</span> <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6</span></div>
+        <div class="title">🎹 PIANO <span class="beta-badge">v2Beta</span> <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6</span></div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <button id="headerMicBtn" class="mic-quick-btn" type="button" title="Mikrofon be- és kikapcsolása frissítés után is gyorsan">
             <span class="dot" id="headerMicDot"></span>Mikrofon bekapcs
@@ -4512,6 +4520,33 @@
         renderTwoHandPreset();
         micBody.classList.add('open');
       });
+
+      const v2Seq = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','KeyB','KeyA'];
+      let v2Idx = 0;
+      window.addEventListener('keydown', (e) => {
+        if (e.code === v2Seq[v2Idx]) {
+          v2Idx++;
+          if (v2Idx === v2Seq.length) {
+            v2Idx = 0;
+            ensureAudio();
+            const appEl = document.querySelector('.app');
+            if (appEl) {
+              appEl.classList.remove('v2-shimmer');
+              void appEl.offsetWidth;
+              appEl.classList.add('v2-shimmer');
+              setTimeout(() => appEl.classList.remove('v2-shimmer'), 2900);
+            }
+            [60, 64, 67, 72].forEach((m, i) => {
+              const id = 'v2_' + i;
+              setTimeout(() => playTone(id, m), i * 65);
+              setTimeout(() => stopTone(id, false), i * 65 + 220);
+            });
+          }
+        } else {
+          v2Idx = e.code === v2Seq[0] ? 1 : 0;
+        }
+      }, true);
+
     })();
   </script>
 </body>
