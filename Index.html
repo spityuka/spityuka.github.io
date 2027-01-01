@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>37 billentyűs HTML Zongora (C3–C6) — v28</title>
+  <title>37 billentyűs HTML Zongora (C3–C6) — v29</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -1054,7 +1054,7 @@
   <div class="app">
     <div class="card">
       <div class="header-top">
-        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v28</span></div>
+        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v29</span></div>
         <div class="active-notes" id="activeNotesDisplay">Hang: —</div>
       </div>
 
@@ -2411,6 +2411,58 @@
           gain.connect(out);
           noise.start(now);
           noise.stop(now + 0.15);
+        } else if (id === 'rimshot') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(1150, now);
+          osc.frequency.exponentialRampToValueAtTime(360, now + 0.045);
+          gain.gain.setValueAtTime(v * 0.45, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.connect(gain);
+          gain.connect(out);
+          osc.start(now);
+          osc.stop(now + 0.07);
+        } else if (id === 'ride') {
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = getNoiseBuffer();
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(7600, now);
+          filter.Q.setValueAtTime(2.2, now);
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(v * 0.24, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(out);
+          noise.start(now);
+          noise.stop(now + 0.45);
+        } else if (id === 'cowbell') {
+          [540, 800].forEach(f => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(f, now);
+            gain.gain.setValueAtTime(v * 0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.connect(gain);
+            gain.connect(out);
+            osc.start(now);
+            osc.stop(now + 0.20);
+          });
+        } else if (id === 'floor_tom') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(105, now);
+          osc.frequency.exponentialRampToValueAtTime(52, now + 0.26);
+          gain.gain.setValueAtTime(v * 0.65, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+          osc.connect(gain);
+          gain.connect(out);
+          osc.start(now);
+          osc.stop(now + 0.32);
         }
       }
 
@@ -2456,8 +2508,12 @@
         { id: 'openhat', label: 'Open Hat', code: 'KeyV', keyLabel: 'V' },
         { id: 'tom1', label: 'Tom 1 (Magas)', code: 'KeyA', keyLabel: 'A' },
         { id: 'tom2', label: 'Tom 2 (Mély)', code: 'KeyS', keyLabel: 'S' },
-        { id: 'clap', label: 'Clap (Taps)', code: 'KeyD', keyLabel: 'D' },
-        { id: 'crash', label: 'Crash (Cintányér)', code: 'KeyF', keyLabel: 'F' }
+        { id: 'floor_tom', label: 'Floor Tom', code: 'KeyD', keyLabel: 'D' },
+        { id: 'rimshot', label: 'Rimshot (Káva)', code: 'KeyF', keyLabel: 'F' },
+        { id: 'clap', label: 'Clap (Taps)', code: 'KeyQ', keyLabel: 'Q' },
+        { id: 'cowbell', label: 'Cowbell (Kolomp)', code: 'KeyW', keyLabel: 'W' },
+        { id: 'ride', label: 'Ride (Kísérő)', code: 'KeyE', keyLabel: 'E' },
+        { id: 'crash', label: 'Crash (Cintányér)', code: 'KeyR', keyLabel: 'R' }
       ];
       const DRUM_CODE_MAP = Object.fromEntries(DRUM_PADS.map(p => [p.code, p.id]));
 
@@ -2497,7 +2553,7 @@
         drumPadsContainer.classList.toggle('open', isDrum);
         if (octJumpGroup) octJumpGroup.style.display = isDrum ? 'none' : 'flex';
         octaveMinimapSlider.parentElement.style.display = isDrum ? 'none' : 'block';
-        visibleRangeDisplay.textContent = isDrum ? 'Dobkészlet (8 pad • Z X C V / A S D F)' : 'Látható: C3–C6 (37)';
+        visibleRangeDisplay.textContent = isDrum ? 'Dobkészlet (12 pad • fizikai zongora is)' : 'Látható: C3–C6 (37)';
       }
 
       modePianoBtn.addEventListener('click', () => setInstrumentMode('piano'));
@@ -3453,6 +3509,17 @@
       function highlightMicKey(noteId, midi, isDown) {
         const resolvedMidi = (midi !== null && midi !== undefined) ? midi : noteToMidi(noteId);
         if (isDown) {
+          if (state.instrumentMode === 'drum') {
+            const drumMap = {
+              C3: 'kick', 'C#3': 'rimshot', D3: 'snare', 'D#3': 'clap', E3: 'hihat', F3: 'openhat',
+              'F#3': 'cowbell', G3: 'tom1', 'G#3': 'ride', A3: 'tom2', 'A#3': 'crash', B3: 'floor_tom',
+              C4: 'kick', 'C#4': 'rimshot', D4: 'snare', 'D#4': 'clap', E4: 'hihat', F4: 'openhat',
+              'F#4': 'cowbell', G4: 'tom1', 'G#4': 'ride', A4: 'tom2', 'A#4': 'crash', B4: 'floor_tom'
+            };
+            const drumId = drumMap[noteId] || 'kick';
+            triggerDrumPad(drumId);
+            return;
+          }
           if (micState.playSynthOnMic && resolvedMidi !== null) {
             playTone(noteId, resolvedMidi);
           }
