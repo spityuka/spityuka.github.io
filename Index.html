@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>37 billentyűs HTML Zongora (C3–C6) — v24</title>
+  <title>37 billentyűs HTML Zongora (C3–C6) — v25</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -959,7 +959,7 @@
   <div class="app">
     <div class="card">
       <div class="header-top">
-        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v24</span></div>
+        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v25</span></div>
         <div class="active-notes" id="activeNotesDisplay">Hang: —</div>
       </div>
 
@@ -1611,8 +1611,17 @@
         filter.frequency.setValueAtTime(cutoff, now);
         filter.Q.setValueAtTime(0.7, now);
 
+        // Low-end compensation so low C (e.g. C3) feels balanced against high C (C6)
+        const lowBoost = Math.min(1.55, Math.max(1.0, Math.pow(261.63 / Math.max(65, freq), 0.34)));
+        const subOsc = audioCtx.createOscillator();
+        const subGain = audioCtx.createGain();
+        const subLevel = freq < 220 ? Math.min(0.24, ((220 - freq) / 160) * 0.24) : 0;
+        subOsc.type = 'sine';
+        subOsc.frequency.setValueAtTime(freq, now);
+        subGain.gain.setValueAtTime(subLevel, now);
+
         const master = audioCtx.createGain();
-        const peak = Math.max(0.0001, state.volume * 0.28);
+        const peak = Math.max(0.0001, state.volume * 0.28 * lowBoost);
         master.gain.setValueAtTime(0.0001, now);
         master.gain.linearRampToValueAtTime(peak, now + 0.014);
 
@@ -1660,13 +1669,18 @@
         osc1.connect(filter);
         osc2.connect(g2);
         g2.connect(filter);
+        if (subLevel > 0) {
+          subOsc.connect(subGain);
+          subGain.connect(master);
+        }
         filter.connect(master);
         master.connect(masterBus || audioCtx.destination);
 
         osc1.start(now);
         osc2.start(now);
+        if (subLevel > 0) subOsc.start(now);
 
-        activeVoices.set(noteId, { osc1, osc2, filter, master });
+        activeVoices.set(noteId, { osc1, osc2, subOsc, subLevel, filter, master });
       }
 
       function stopTone(noteId, immediate = false) {
@@ -1691,12 +1705,14 @@
         try {
           voice.osc1.stop(stopAt);
           voice.osc2.stop(stopAt);
+          if (voice.subLevel > 0 && voice.subOsc) voice.subOsc.stop(stopAt);
         } catch (_) {}
 
         setTimeout(() => {
           try {
             voice.osc1.disconnect();
             voice.osc2.disconnect();
+            if (voice.subLevel > 0 && voice.subOsc) voice.subOsc.disconnect();
             voice.filter.disconnect();
             voice.master.disconnect();
           } catch (_) {}
