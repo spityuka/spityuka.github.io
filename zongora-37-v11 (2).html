@@ -1,0 +1,3576 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>37 billentyűs HTML Zongora (C3–C6) — v11</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --danger: #ef4444;
+      --ok: #22c55e;
+      --white-w: 50px;
+      --black-w: 32px;
+      --key-h: 220px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card {
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .active-notes {
+      font-size: 13px;
+      color: var(--accent);
+      font-weight: 600;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 10px;
+      min-width: 120px;
+      text-align: center;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+
+    select, input[type="text"], input[type="number"], textarea {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 12px;
+      font-family: inherit;
+    }
+
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+
+    button:hover { background: #334155; }
+    button:active { transform: translateY(1px); }
+
+    button.active, .oct-jump-btn.active {
+      background: var(--accent-dark);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    button.rec-active {
+      background: rgba(239, 68, 68, 0.25);
+      border-color: var(--danger);
+      color: #fecaca;
+    }
+
+    button.ok {
+      background: rgba(34, 197, 94, 0.2);
+      border-color: var(--ok);
+      color: #bbf7d0;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #64748b;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .dot.rec { background: var(--danger); box-shadow: 0 0 8px var(--danger); animation: pulse 0.9s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .beats {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .beat-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: #334155;
+      transition: transform 0.08s, background 0.08s;
+    }
+
+    .beat-dot.now {
+      background: var(--accent);
+      transform: scale(1.25);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .beat-dot.now.accent {
+      background: #f59e0b;
+      box-shadow: 0 0 10px #f59e0b;
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sheet-body {
+      margin-top: 10px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sheet-body.open { display: flex; }
+
+    .sheet-notes {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-height: 44px;
+      align-items: center;
+    }
+
+    .sheet-chip {
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    }
+
+    .sheet-chip:hover {
+      background: #334155;
+      border-color: var(--accent);
+    }
+
+    .sheet-chip.current {
+      background: var(--accent-dark);
+      border-color: var(--accent);
+      color: #fff;
+      transform: scale(1.06);
+    }
+
+    .sheet-editor {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    @media (max-width: 640px) {
+      .sheet-editor { grid-template-columns: 1fr; }
+    }
+
+    .sheet-editor textarea {
+      grid-column: 1 / -1;
+      resize: vertical;
+      min-height: 58px;
+    }
+
+    .nav-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .nav-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .jump-btns {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .oct-jump-btn {
+      padding: 4px 9px;
+      font-size: 11px;
+      border-radius: 7px;
+    }
+
+    .octave-minimap-track {
+      position: relative;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .minimap-labels {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748b;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .octave-minimap-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      cursor: pointer;
+      position: relative;
+      z-index: 2;
+      margin: 0;
+    }
+
+    .octave-minimap-slider:focus { outline: none; }
+
+    .octave-minimap-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 60px;
+      height: 34px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.28);
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+      cursor: grab;
+    }
+
+    .octave-minimap-slider::-moz-range-thumb {
+      width: 60px;
+      height: 34px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.28);
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+      cursor: grab;
+    }
+
+    .piano-scroll-container {
+      overflow-x: auto;
+      overflow-y: hidden;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #020617;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      scrollbar-color: #475569 #0f172a;
+    }
+
+    .piano-scroll-container::-webkit-scrollbar { height: 8px; }
+    .piano-scroll-container::-webkit-scrollbar-track { background: #0f172a; }
+    .piano-scroll-container::-webkit-scrollbar-thumb { background: #475569; border-radius: 999px; }
+
+    .piano-keys {
+      position: relative;
+      display: flex;
+      height: var(--key-h);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      margin: 0;
+    }
+
+    .key-white {
+      width: var(--white-w);
+      height: 100%;
+      flex: 0 0 var(--white-w);
+      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 92%, #cbd5e1 100%);
+      border-right: 1px solid #94a3b8;
+      border-radius: 0 0 7px 7px;
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding-bottom: 10px;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .key-white.active {
+      background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 100%);
+      color: #0f172a;
+      transform: translateY(2px);
+    }
+
+    .key-black {
+      position: absolute;
+      top: 0;
+      width: var(--black-w);
+      height: 62%;
+      background: linear-gradient(180deg, #334155 0%, #0f172a 85%, #020617 100%);
+      border: 1px solid #020617;
+      border-radius: 0 0 6px 6px;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding-bottom: 8px;
+      color: #cbd5e1;
+      font-size: 9px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
+    }
+
+    .key-black.active {
+      background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+      color: #fff;
+      transform: translateY(2px);
+    }
+
+    .kbd-label {
+      font-size: 9px;
+      font-weight: 600;
+      opacity: 0.65;
+      margin-top: 2px;
+    }
+
+    .hide-labels .note-label,
+    .hide-labels .kbd-label {
+      display: none;
+    }
+
+
+    .reflex-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .reflex-body {
+      margin-top: 10px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .reflex-body.open { display: flex; }
+
+    .reflex-stage {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .reflex-stage-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .reflex-ribbon-wrap {
+      position: relative;
+      height: 54px;
+      border-radius: 10px;
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.14) 0%, #020617 28%, #020617 100%);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+    }
+
+    .reflex-ribbon-anchor {
+      position: absolute;
+      left: 10px;
+      top: 4px;
+      bottom: 4px;
+      width: 78px;
+      border-radius: 8px;
+      border: 2px solid var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .reflex-ribbon-track {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 2;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+
+    .reflex-chip {
+      flex: 0 0 78px;
+      height: 40px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+    }
+
+    .reflex-chip-dur {
+      font-size: 9px;
+      font-weight: 700;
+      opacity: 0.78;
+      line-height: 1;
+    }
+
+    .reflex-hold-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 4px;
+      width: 0%;
+      background: var(--ok);
+      transition: width 0.06s linear;
+    }
+
+    .reflex-chip.current {
+      background: var(--accent-dark);
+      border-color: var(--accent);
+      color: #fff;
+      transform: scale(1.04);
+    }
+
+    .reflex-chip.hit {
+      background: rgba(34, 197, 94, 0.28);
+      border-color: var(--ok);
+      color: #bbf7d0;
+    }
+
+    .reflex-chip.miss {
+      background: rgba(239, 68, 68, 0.28);
+      border-color: var(--danger);
+      color: #fecaca;
+    }
+
+    .reflex-chip.done {
+      opacity: 0.42;
+    }
+
+    .reflex-target {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: var(--accent);
+      min-width: 110px;
+      text-align: center;
+      background: var(--panel-2);
+      border: 2px solid var(--accent);
+      border-radius: 10px;
+      padding: 6px 14px;
+    }
+
+    .reflex-target.hit {
+      border-color: var(--ok);
+      color: #bbf7d0;
+      background: rgba(34, 197, 94, 0.2);
+    }
+
+    .reflex-target.miss {
+      border-color: var(--danger);
+      color: #fecaca;
+      background: rgba(239, 68, 68, 0.2);
+    }
+
+    .reflex-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .reflex-pill {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 9px;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .key-white.reflex-hint {
+      box-shadow: inset 0 0 0 3px #f59e0b;
+    }
+
+    .key-black.reflex-hint {
+      box-shadow: inset 0 0 0 3px #f59e0b, 0 4px 10px rgba(0, 0, 0, 0.55);
+    }
+
+
+    .mic-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mic-body {
+      margin-top: 10px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mic-body.open { display: flex; }
+
+    .mic-panel {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .mic-readout {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mic-note-box {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--accent);
+      background: var(--panel-2);
+      border: 2px solid var(--accent);
+      border-radius: 10px;
+      min-width: 84px;
+      text-align: center;
+      padding: 6px 12px;
+    }
+
+    .mic-meter-wrap {
+      width: 140px;
+      height: 10px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .mic-meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22c55e, #38bdf8, #f59e0b);
+      transition: width 0.05s linear;
+    }
+
+    .mic-meter-gate {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #ef4444;
+      pointer-events: none;
+    }
+
+
+    .range-cal-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .range-cal-box.open { display: flex; }
+
+    .range-cal-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    @media (max-width: 640px) {
+      .range-cal-grid { grid-template-columns: 1fr; }
+    }
+
+    .range-slot {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .range-slot.armed {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+    }
+
+    .range-slot.done {
+      border-color: var(--ok);
+    }
+
+    .cal-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cal-box.open { display: flex; }
+
+    .cal-steps {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .cal-step {
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+    }
+
+    .cal-step.active {
+      border-color: #f59e0b;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.16);
+    }
+
+    .cal-step.done {
+      border-color: var(--ok);
+      color: #bbf7d0;
+      background: rgba(34, 197, 94, 0.18);
+    }
+
+
+    button.mic-denied {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: var(--danger);
+      color: #fecaca;
+    }
+
+    .perm-guide {
+      background: #0f172a;
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .perm-guide.open { display: flex; }
+
+    .perm-guide-title {
+      font-weight: 700;
+      color: #fecaca;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .perm-guide ul {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: var(--text);
+    }
+
+    .perm-guide-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .perm-copy-msg {
+      font-size: 11px;
+      color: #bbf7d0;
+      align-self: center;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 4px;
+    }
+  
+    .ear-bar, .twohand-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ear-body, .twohand-body {
+      margin-top: 10px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ear-body.open, .twohand-body.open { display: flex; }
+
+    .ear-stage {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ear-prompt {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .ear-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .twohand-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    @media (max-width: 720px) {
+      .twohand-grid { grid-template-columns: 1fr; }
+    }
+
+    .hand-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .hand-box.lh { border-left: 4px solid #f59e0b; }
+    .hand-box.rh { border-left: 4px solid #38bdf8; }
+
+    .hand-notes {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .key-white.lh-hint { box-shadow: inset 0 0 0 3px #f59e0b; }
+    .key-black.lh-hint { box-shadow: inset 0 0 0 3px #f59e0b, 0 4px 10px rgba(0,0,0,0.55); }
+    .key-white.rh-hint { box-shadow: inset 0 0 0 3px #38bdf8; }
+    .key-black.rh-hint { box-shadow: inset 0 0 0 3px #38bdf8, 0 4px 10px rgba(0,0,0,0.55); }
+
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <div class="header-top">
+        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v11</span></div>
+        <div class="active-notes" id="activeNotesDisplay">Hang: —</div>
+      </div>
+
+      <div class="controls-row">
+        <div class="ctrl-group">
+          <label for="soundSelect">Hangszín:</label>
+          <select id="soundSelect">
+            <option value="piano">Zongora</option>
+            <option value="epiano">Elektromos</option>
+            <option value="synth">Lágy szinti</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <label for="volumeSlider">Hangerő:</label>
+          <input id="volumeSlider" type="range" min="0" max="100" value="75" style="width:76px;" />
+          <span id="volumeValue" style="min-width:30px;text-align:right;">75%</span>
+        </div>
+
+        <button id="sustainBtn"><span class="dot" id="sustainDot"></span>Sustain</button>
+        <button id="sizeBtn">Billentyű: Normál</button>
+        <button id="labelsBtn" class="active">Feliratok: BE</button>
+      </div>
+
+      <div class="controls-row">
+        <div class="ctrl-group" style="flex-wrap:wrap;">
+          <button id="recBtn"><span class="dot" id="recDot"></span>Rec</button>
+          <button id="stopBtn">Stop</button>
+          <button id="playBtn">Play</button>
+          <button id="loopBtn">Loop</button>
+          <button id="clearRecBtn">Törlés</button>
+          <span id="recInfo" style="color:var(--muted);font-size:11px;margin-left:2px;">0 hang • 0.0s</span>
+        </div>
+
+        <div class="ctrl-group" style="flex-wrap:wrap;">
+          <button id="metroBtn"><span class="dot" id="metroDot"></span>Metronóm</button>
+          <button id="bpmMinus">−</button>
+          <span id="bpmValue" style="min-width:52px;text-align:center;font-weight:700;">100 BPM</span>
+          <button id="bpmPlus">+</button>
+          <select id="timeSigSelect" title="Ütemmutató">
+            <option value="4">4/4</option>
+            <option value="3">3/4</option>
+            <option value="2">2/4</option>
+          </select>
+          <div class="beats" id="beatDots"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sheet-header">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button id="toggleSheetBtn">🎼 Kottatartó megnyitása</button>
+          <select id="songSelect"></select>
+          <button id="playSongBtn">▶ Dallam lejátszása</button>
+          <button id="stopSongBtn">⏹ Megállítás</button>
+          <button id="saveRecToSheetBtn" class="ok">+ Felvétel mentése kottaként</button>
+        </div>
+      </div>
+      <div class="sheet-body" id="sheetBody">
+        <div class="sheet-notes" id="sheetNotes"></div>
+        <div class="sheet-editor">
+          <input id="songTitleInput" type="text" placeholder="Dallam címe (pl. Saját dallam)" />
+          <input id="songTempoInput" type="number" min="40" max="220" value="110" placeholder="BPM" />
+          <textarea id="songNotesInput" placeholder="Hangok szóközzel, opcionális hosszal: C4 E4 G4:2 -:1 C5:0.5"></textarea>
+          <div style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button id="updateSongBtn" class="ok">Módosítás mentése</button>
+            <button id="saveSongBtn">Mentés új dallamként</button>
+            <button id="resetSongBtn">Alapértelmezett visszaállítása</button>
+            <button id="deleteSongBtn">Kiválasztott törlése</button>
+            <span id="songEditStatus" style="color:var(--muted);font-size:11px;"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="mic-bar">
+        <button id="toggleMicBtn">🎤 Mikrofon (valódi zongora)</button>
+        <button id="micPowerBtn"><span class="dot" id="micDot"></span>Mikrofon: KI</button>
+        <button id="micCalBtn" class="ok">🎯 Kalibrálás (3× C4)</button>
+        <button id="rangeCalToggleBtn">🎹 Alsó–felső hang kalibrálása</button>
+        <button id="micSoundBtn" title="Szóljon-e a böngésző hangja mikrofonnál">Saját hang: KI</button>
+        <button id="fixCtoFBtn" title="Ha a C-t F-nek érzékeli (-5 félhang)">C→F javítás (-5)</button>
+        <button id="resetAllCalBtn" title="Minden kalibráció és eltolás törlése">Eltolás: 0</button>
+        <span id="micCalBadge" style="font-size:11px;color:var(--muted);">Nincs kalibrálva</span>
+      </div>
+      <div class="mic-body" id="micBody">
+        <div class="mic-panel">
+          <div class="mic-readout">
+            <div class="mic-note-box" id="micDetectedNote">—</div>
+            <div style="display:flex;flex-direction:column;gap:3px;font-size:12px;">
+              <div>Frekvencia: <b id="micFreqDisplay">— Hz</b></div>
+              <div>Eltérés: <b id="micCentsDisplay">— cent</b></div>
+              <div>Eltolás (C4 ref): <b id="micOffsetDisplay">0 cent</b></div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span>Jelszint:</span>
+              <div class="mic-meter-wrap">
+                <div class="mic-meter-fill" id="micMeterFill"></div>
+                <div class="mic-meter-gate" id="micMeterGate" style="left:18%;"></div>
+              </div>
+              <button id="micGateModeBtn" type="button" class="active">Küszöb: Auto</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <label for="micGateSlider">Zajküszöb:</label>
+              <input id="micGateSlider" type="range" min="1" max="40" value="8" style="width:110px;" />
+              <span id="micGateVal">0.08</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="cal-box" id="calBox">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div id="calInstruction" style="font-size:13px;font-weight:600;color:#fde68a;">
+              Üsd le a Közép C (C4) billentyűt 3× egymás után!
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button id="calResetBtn">Alaphelyzet</button>
+              <button id="calCancelBtn">Mégse</button>
+            </div>
+          </div>
+          <div class="cal-steps" id="calSteps">
+            <span class="cal-step" data-cal-idx="0">1. C4</span>
+            <span class="cal-step" data-cal-idx="1">2. C4</span>
+            <span class="cal-step" data-cal-idx="2">3. C4</span>
+            <span id="calSamplesText" style="font-size:11px;color:var(--muted);"></span>
+          </div>
+        </div>
+        <div class="range-cal-box" id="rangeCalBox">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <b style="color:#fde68a;">Egyéni hangtartomány beállítása (mikrofonnal vagy billentyűvel)</b>
+            <div style="display:flex;gap:6px;">
+              <button id="rangeClearBtn">Alapértelmezett (C3–C6)</button>
+              <button id="rangeCloseBtn">Bezár</button>
+            </div>
+          </div>
+          <div class="range-cal-grid">
+            <div class="range-slot" id="lowSlotBox">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span><b>Legmélyebb hang</b></span>
+                <button id="captureLowBtn">🎙️ Mér / Beállít</button>
+              </div>
+              <div id="lowRangeInfo" style="color:var(--muted);">Alap: C3 (130.8 Hz)</div>
+            </div>
+            <div class="range-slot" id="highSlotBox">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span><b>Legmagasabb hang</b></span>
+                <button id="captureHighBtn">🎙️ Mér / Beállít</button>
+              </div>
+              <div id="highRangeInfo" style="color:var(--muted);">Alap: C6 (1046.5 Hz)</div>
+            </div>
+          </div>
+          <div id="rangeCalStatus" style="color:var(--muted);">
+            Kattints a <b>Mér / Beállít</b> gombra, majd szólaltasd meg a hangot a zongorán (vagy nyomj meg egy billentyűt a kalibráló módban).
+          </div>
+        </div>
+
+        <div id="micPermNotice" style="font-size:12px;color:#fde68a;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.45);border-radius:10px;padding:8px 10px;">
+          🎤 <b>Mikrofon engedély:</b> a <b>Mikrofon: BE</b> vagy a <b>Kalibrálás (3× C4)</b> gomb megnyomásakor a böngésző fel fogja dobni az engedélykérést. A hangfeldolgozás csak helyben, az eszközödön fut (nincs feltöltés).
+        </div>
+        <div id="micStatusText" style="font-size:12px;color:var(--muted);">
+          Kapcsold be a mikrofont, és játssz egyhangú dallamot a zongorán — automatikusan működik a Reflex játékkal is.
+        </div>
+        <div class="perm-guide" id="permGuide">
+          <div class="perm-guide-title">
+            <span id="permGuideTitle">Mikrofon-engedély rendezése</span>
+            <span id="permOriginBadge" style="font-size:11px;color:var(--muted);font-weight:600;"></span>
+          </div>
+          <ul id="permGuideSteps"></ul>
+          <div class="perm-guide-actions">
+            <button id="permRetryBtn" class="ok">🔄 Újrapróbálás</button>
+            <button id="permCopyUrlBtn">📋 Cím másolása</button>
+            <button id="permReloadBtn">↻ Oldal újratöltése</button>
+            <span class="perm-copy-msg" id="permCopyMsg"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ear-bar">
+        <button id="toggleEarBtn">🎧 Fülképző kvíz megnyitása</button>
+        <select id="earModeSelect" title="Kvíz típusa">
+          <option value="note">Egy hang felismerése</option>
+          <option value="interval">Hang interval (kis/nagy terc, kvint, oktáv)</option>
+          <option value="chord">Hármashangzat (dúr / moll)</option>
+        </select>
+        <button id="earNewBtn" class="ok">Új feladvány</button>
+        <button id="earReplayBtn">🔊 Újra</button>
+        <button id="earHintBtn">Segítség: KI</button>
+      </div>
+      <div class="ear-body" id="earBody">
+        <div class="ear-stage">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+            <div class="ear-prompt" id="earPrompt">Nyomd meg az „Új feladvány” gombot!</div>
+            <div class="reflex-stats">
+              <span class="reflex-pill">Pont: <b id="earScore">0</b></span>
+              <span class="reflex-pill">Széria: <b id="earStreak">0</b></span>
+              <span class="reflex-pill">Hibák: <b id="earErrors">0</b></span>
+            </div>
+          </div>
+          <div class="ear-options" id="earOptions"></div>
+          <div id="earFeedback" style="font-size:12px;color:var(--muted);">
+            Hallgasd meg a hangot/közt/akkordot, majd válassz a gombok közül (vagy játszd vissza a billentyűzeten).
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="twohand-bar">
+        <button id="toggleTwoHandBtn">🙌 Kétkezes gyakorlás megnyitása</button>
+        <select id="twoHandPresetSelect" title="Minták">
+          <option value="c_major_arp">C-dúr arpeggio (LH C3-G3, RH C4-E5)</option>
+          <option value="a_minor_chords">a-moll kíséret (LH A2/E3, RH A4-C5-E5)</option>
+          <option value="f_g_c_cadence">I–IV–V–I kadencia (C, F, G, C)</option>
+          <option value="boci_lh">Boci, boci tarka + bal kéz alap</option>
+        </select>
+        <button id="twoHandPlayBtn" class="ok">▶ Lejátszás</button>
+        <button id="twoHandStepBtn">⏭ Következő lépés</button>
+        <button id="twoHandStopBtn">⏹ Stop</button>
+        <button id="twoHandHintBtn" class="active">Segítség: BE</button>
+      </div>
+      <div class="twohand-body" id="twoHandBody">
+        <div class="twohand-grid">
+          <div class="hand-box lh">
+            <div><b>Bal kéz (LH — basszus / kíséret)</b></div>
+            <div class="hand-notes" id="lhCurrentDisplay">—</div>
+            <div id="lhSequenceDisplay" style="color:var(--muted);">—</div>
+          </div>
+          <div class="hand-box rh">
+            <div><b>Jobb kéz (RH — dallam / akkord)</b></div>
+            <div class="hand-notes" id="rhCurrentDisplay">—</div>
+            <div id="rhSequenceDisplay" style="color:var(--muted);">—</div>
+          </div>
+        </div>
+        <div id="twoHandStatus" style="font-size:12px;color:var(--muted);">
+          Narancssárga keret = bal kéz, kék keret = jobb kéz. Használd a BPM-et a tempóhoz.
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="reflex-bar">
+        <button id="toggleReflexBtn">⚡ Reflex játék megnyitása</button>
+        <select id="reflexModeSelect" title="Mód">
+          <option value="sheet_song">Kottazene követés</option>
+          <option value="white_c3c5">Fehér (C3–C5)</option>
+          <option value="white_all">Fehér (C2–C6)</option>
+          <option value="all_c3c5">Minden hang (C3–C5)</option>
+          <option value="all_c2c6">Minden hang (C2–C6)</option>
+        </select>
+        <select id="reflexSongSelect" title="Kottazene"></select>
+        <button id="reflexStartBtn" class="ok">Start</button>
+        <button id="reflexStopBtn">Stop</button>
+        <button id="reflexHintBtn" class="active">Segítség: BE</button>
+        <select id="reflexPenaltySelect" title="Büntetés rontásnál">
+          <option value="streak">Büntetés: Széria nullázás</option>
+          <option value="flash">Büntetés: Piros villanás + hang</option>
+          <option value="stepback">Büntetés: 1 hang vissza</option>
+          <option value="none">Büntetés: Kikapcsolva</option>
+        </select>
+      </div>
+      <div class="reflex-body" id="reflexBody">
+        <div class="reflex-stage">
+          <div class="reflex-stage-top">
+            <div class="reflex-target" id="reflexTarget">—</div>
+            <div class="reflex-stats">
+              <span class="reflex-pill">Utolsó: <b id="reflexLast">—</b></span>
+              <span class="reflex-pill">Átlag: <b id="reflexAvg">—</b></span>
+              <span class="reflex-pill">Rekord: <b id="reflexBest">—</b></span>
+              <span class="reflex-pill">Széria: <b id="reflexStreak">0</b></span>
+              <span class="reflex-pill">Találat: <b id="reflexScore">0</b></span>
+              <span class="reflex-pill">Rontás: <b id="reflexErrors">0</b></span>
+            </div>
+          </div>
+          <div class="reflex-ribbon-wrap" aria-label="Következő hangok sávja">
+            <div class="reflex-ribbon-anchor"></div>
+            <div class="reflex-ribbon-track" id="reflexRibbonTrack"></div>
+          </div>
+        </div>
+        <div id="reflexFeedback" style="font-size:12px;color:var(--muted);">
+          Nyomd meg a <b>Start</b> gombot, és üsd le a kijelzett hangot a billentyűzeten minél gyorsabban!
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="nav-bar">
+        <div class="nav-top">
+          <div class="jump-btns">
+            <span style="margin-right:4px;">Ugrás:</span>
+            <button class="oct-jump-btn" data-jump-octave="3">C3</button>
+            <button class="oct-jump-btn" data-jump-octave="4">C4</button>
+            <button class="oct-jump-btn" data-jump-octave="5">C5</button>
+            <button class="oct-jump-btn" data-jump-octave="6">C6</button>
+          </div>
+          <span id="visibleRangeDisplay">Látható: C3–C6 (37)</span>
+        </div>
+
+        <div class="octave-minimap-track">
+          <div class="minimap-labels">
+            <span>C3</span><span>C4</span><span>C5</span><span>C6</span>
+          </div>
+          <input id="octaveMinimapSlider" class="octave-minimap-slider" type="range" min="0" max="1000" value="0" aria-label="Oktáv csúszka" />
+        </div>
+      </div>
+
+      <div class="piano-scroll-container" id="pianoScrollContainer" style="margin-top:8px;">
+        <div class="piano-keys" id="pianoKeys"></div>
+      </div>
+
+      <div class="hint">
+        Húzd a fenti <b>Oktáv csúszkát</b> az oktávváltáshoz • A billentyűkön akkordokat és glissandót játszhatsz. Számítógép: <b>A S D F G H J K</b> fehér • <b>W E T Y U</b> fekete
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      const WHITE_OFFSETS = [0, 2, 4, 5, 7, 9, 11];
+      const BLACK_MAP = { 0: 'C#', 2: 'D#', 5: 'F#', 7: 'G#', 9: 'A#' };
+
+      const KEYBOARD_MAP = {
+        a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12
+      };
+      const REVERSE_KBD = Object.fromEntries(
+        Object.entries(KEYBOARD_MAP).map(([k, v]) => [v, k.toUpperCase()])
+      );
+
+      const DEFAULT_SONGS = [
+        {
+          id: 'boci',
+          title: 'Boci, boci tarka',
+          bpm: 110,
+          notes: 'C4 E4 C4 E4 G4:3 C4 E4 C4 E4 G4:3 C5:0.5 B4:0.5 A4:0.5 G4:0.5 F4 A4 G4 F4 E4 D4 C4:2'
+        },
+        {
+          id: 'oromoda',
+          title: 'Örömóda',
+          bpm: 116,
+          notes: 'E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:0.5 D4:2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:0.5 C4:2'
+        },
+        {
+          id: 'kiskacsa',
+          title: 'Kis kacsa fürdik',
+          bpm: 108,
+          notes: 'C4 D4 E4 F4 G4:2 -:1 A4:0.5 A4:0.5 A4:0.5 A4:0.5 G4:2 A4:0.5 A4:0.5 A4:0.5 A4:0.5 G4:2 F4:0.5 F4:0.5 F4:0.5 F4:0.5 E4:2 D4:0.5 D4:0.5 D4:0.5 D4:0.5 C4:2'
+        },
+        {
+          id: 'fur_elise',
+          title: 'Für Elise (Beethoven)',
+          bpm: 132,
+          notes: 'E5:0.5 D#5:0.5 E5:0.5 D#5:0.5 E5:0.5 B4:0.5 D5:0.5 C5:0.5 A4:1.5 -:0.5 C4:0.5 E4:0.5 A4:0.5 B4:1.5 -:0.5 E4:0.5 G#4:0.5 B4:0.5 C5:1.5 -:0.5 E4:0.5 E5:0.5 D#5:0.5 E5:0.5 D#5:0.5 E5:0.5 B4:0.5 D5:0.5 C5:0.5 A4:1.5 -:0.5 C4:0.5 E4:0.5 A4:0.5 B4:1.5 -:0.5 E4:0.5 C5:0.5 B4:0.5 A4:2'
+        }
+      ];
+
+      const STORAGE_KEY = 'html_piano_songs_v2';
+
+      const state = {
+        startOctave: 3,
+        octavesShown: 3,
+        kbdBaseOctave: 3,
+        soundType: 'piano',
+        volume: 0.75,
+        sustain: false,
+        wideKeys: false,
+        showLabels: true,
+        isRecording: false,
+        isPlayingRec: false,
+        loopRec: false,
+        recStartTime: 0,
+        recordedEvents: [],
+        playbackTimers: [],
+        recTickTimer: null,
+        metroOn: false,
+        bpm: 100,
+        timeSig: 4,
+        currentBeat: 0,
+        metroTimer: null,
+        songs: [],
+        selectedSongId: 'boci',
+        songTimers: []
+      };
+
+      const pianoKeysEl = document.getElementById('pianoKeys');
+      const pianoScrollEl = document.getElementById('pianoScrollContainer');
+      const octaveMinimapSlider = document.getElementById('octaveMinimapSlider');
+      const visibleRangeDisplay = document.getElementById('visibleRangeDisplay');
+      const octJumpBtns = document.querySelectorAll('.oct-jump-btn');
+      const activeNotesDisplay = document.getElementById('activeNotesDisplay');
+      const soundSelect = document.getElementById('soundSelect');
+      const volumeSlider = document.getElementById('volumeSlider');
+      const volumeValue = document.getElementById('volumeValue');
+      const sustainBtn = document.getElementById('sustainBtn');
+      const sustainDot = document.getElementById('sustainDot');
+      const sizeBtn = document.getElementById('sizeBtn');
+      const labelsBtn = document.getElementById('labelsBtn');
+
+      const recBtn = document.getElementById('recBtn');
+      const recDot = document.getElementById('recDot');
+      const stopBtn = document.getElementById('stopBtn');
+      const playBtn = document.getElementById('playBtn');
+      const loopBtn = document.getElementById('loopBtn');
+      const clearRecBtn = document.getElementById('clearRecBtn');
+      const recInfo = document.getElementById('recInfo');
+
+      const metroBtn = document.getElementById('metroBtn');
+      const metroDot = document.getElementById('metroDot');
+      const bpmMinus = document.getElementById('bpmMinus');
+      const bpmPlus = document.getElementById('bpmPlus');
+      const bpmValue = document.getElementById('bpmValue');
+      const timeSigSelect = document.getElementById('timeSigSelect');
+      const beatDotsEl = document.getElementById('beatDots');
+
+      const toggleSheetBtn = document.getElementById('toggleSheetBtn');
+      const sheetBody = document.getElementById('sheetBody');
+      const songSelect = document.getElementById('songSelect');
+      const playSongBtn = document.getElementById('playSongBtn');
+      const stopSongBtn = document.getElementById('stopSongBtn');
+      const saveRecToSheetBtn = document.getElementById('saveRecToSheetBtn');
+      const sheetNotes = document.getElementById('sheetNotes');
+      const songTitleInput = document.getElementById('songTitleInput');
+      const songTempoInput = document.getElementById('songTempoInput');
+      const songNotesInput = document.getElementById('songNotesInput');
+      const updateSongBtn = document.getElementById('updateSongBtn');
+      const saveSongBtn = document.getElementById('saveSongBtn');
+      const resetSongBtn = document.getElementById('resetSongBtn');
+      const deleteSongBtn = document.getElementById('deleteSongBtn');
+      const songEditStatus = document.getElementById('songEditStatus');
+
+
+      const toggleMicBtn = document.getElementById('toggleMicBtn');
+      const micBody = document.getElementById('micBody');
+      const micPowerBtn = document.getElementById('micPowerBtn');
+      const micDot = document.getElementById('micDot');
+      const micCalBtn = document.getElementById('micCalBtn');
+      const micSoundBtn = document.getElementById('micSoundBtn');
+      const micCalBadge = document.getElementById('micCalBadge');
+      const micDetectedNote = document.getElementById('micDetectedNote');
+      const micFreqDisplay = document.getElementById('micFreqDisplay');
+      const micCentsDisplay = document.getElementById('micCentsDisplay');
+      const micOffsetDisplay = document.getElementById('micOffsetDisplay');
+      const micMeterFill = document.getElementById('micMeterFill');
+      const micMeterGate = document.getElementById('micMeterGate');
+      const micGateSlider = document.getElementById('micGateSlider');
+      const micGateVal = document.getElementById('micGateVal');
+      const micStatusText = document.getElementById('micStatusText');
+      const calBox = document.getElementById('calBox');
+      const calInstruction = document.getElementById('calInstruction');
+      const calSteps = document.getElementById('calSteps');
+      const calSamplesText = document.getElementById('calSamplesText');
+      const calResetBtn = document.getElementById('calResetBtn');
+      const calCancelBtn = document.getElementById('calCancelBtn');
+      const permGuide = document.getElementById('permGuide');
+      const permGuideTitle = document.getElementById('permGuideTitle');
+      const permOriginBadge = document.getElementById('permOriginBadge');
+      const permGuideSteps = document.getElementById('permGuideSteps');
+      const permRetryBtn = document.getElementById('permRetryBtn');
+      const permCopyUrlBtn = document.getElementById('permCopyUrlBtn');
+      const permReloadBtn = document.getElementById('permReloadBtn');
+      const permCopyMsg = document.getElementById('permCopyMsg');
+      const rangeCalToggleBtn = document.getElementById('rangeCalToggleBtn');
+      const rangeCalBox = document.getElementById('rangeCalBox');
+      const lowSlotBox = document.getElementById('lowSlotBox');
+      const highSlotBox = document.getElementById('highSlotBox');
+      const captureLowBtn = document.getElementById('captureLowBtn');
+      const captureHighBtn = document.getElementById('captureHighBtn');
+      const lowRangeInfo = document.getElementById('lowRangeInfo');
+      const highRangeInfo = document.getElementById('highRangeInfo');
+      const rangeCalStatus = document.getElementById('rangeCalStatus');
+      const rangeClearBtn = document.getElementById('rangeClearBtn');
+      const rangeCloseBtn = document.getElementById('rangeCloseBtn');
+      const fixCtoFBtn = document.getElementById('fixCtoFBtn');
+      const resetAllCalBtn = document.getElementById('resetAllCalBtn');
+      const micGateModeBtn = document.getElementById('micGateModeBtn');
+
+      const MIC_CAL_KEY = 'html_piano_mic_cal_v1';
+      const micState = {
+        on: false,
+        stream: null,
+        source: null,
+        analyser: null,
+        buf: null,
+        rafId: null,
+        playSynthOnMic: false,
+        gateRms: 0.08,
+        centsOffset: 0,
+        lastActiveNote: null,
+        stableNote: null,
+        stableCount: 0,
+        silenceFrames: 0,
+        calibrating: false,
+        calSamples: [],
+        calRmsSamples: [],
+        calWaitRelease: false,
+        customLowFreq: null,
+        customHighFreq: null,
+        rangeCaptureTarget: null,
+        autoGate: true,
+        noiseFloorRms: 0.02
+      };
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(MIC_CAL_KEY) || 'null');
+        if (saved && Number.isFinite(saved.centsOffset)) {
+          micState.centsOffset = saved.centsOffset;
+          if (Number.isFinite(saved.gateRms)) {
+            micState.gateRms = Math.min(0.4, Math.max(0.01, saved.gateRms));
+            micGateSlider.value = Math.round(micState.gateRms * 100);
+          }
+          syncMicCalBadge();
+        }
+        if (saved && Number.isFinite(saved.customLowFreq) && saved.customLowFreq >= 40 && saved.customLowFreq <= 1200) {
+          micState.customLowFreq = saved.customLowFreq;
+        }
+        if (saved && Number.isFinite(saved.customHighFreq) && saved.customHighFreq >= 120 && saved.customHighFreq <= 4200) {
+          micState.customHighFreq = saved.customHighFreq;
+        }
+        if (saved && typeof saved.autoGate === 'boolean') {
+          micState.autoGate = saved.autoGate;
+        }
+      } catch (_) {}
+
+      const toggleReflexBtn = document.getElementById('toggleReflexBtn');
+      const reflexBody = document.getElementById('reflexBody');
+      const reflexModeSelect = document.getElementById('reflexModeSelect');
+      const reflexStartBtn = document.getElementById('reflexStartBtn');
+      const reflexStopBtn = document.getElementById('reflexStopBtn');
+      const reflexHintBtn = document.getElementById('reflexHintBtn');
+      const reflexTargetEl = document.getElementById('reflexTarget');
+      const reflexLastEl = document.getElementById('reflexLast');
+      const reflexAvgEl = document.getElementById('reflexAvg');
+      const reflexBestEl = document.getElementById('reflexBestEl') || document.getElementById('reflexBest');
+      const reflexStreakEl = document.getElementById('reflexStreak');
+      const reflexScoreEl = document.getElementById('reflexScore');
+      const reflexFeedbackEl = document.getElementById('reflexFeedback');
+      const reflexSongSelect = document.getElementById('reflexSongSelect');
+      const reflexPenaltySelect = document.getElementById('reflexPenaltySelect');
+      const reflexRibbonTrack = document.getElementById('reflexRibbonTrack');
+      const reflexErrorsEl = document.getElementById('reflexErrors');
+
+      const REFLEX_BEST_KEY = 'html_piano_reflex_best_v1';
+      const reflexState = {
+        active: false,
+        showHint: true,
+        targetNoteId: null,
+        targetMidi: null,
+        targetDur: 1,
+        requiredHoldMs: 140,
+        holdAccumMs: 0,
+        holdLastTick: 0,
+        holdRafId: null,
+        holdingTarget: false,
+        shownAt: 0,
+        times: [],
+        streak: 0,
+        score: 0,
+        errors: 0,
+        bestMs: null,
+        nextTimer: null,
+        queue: [],
+        index: 0,
+        songTitle: '',
+        lastStatus: ''
+      };
+
+      try {
+        const savedBest = parseInt(localStorage.getItem(REFLEX_BEST_KEY) || '', 10);
+        if (Number.isFinite(savedBest) && savedBest > 0) reflexState.bestMs = savedBest;
+      } catch (_) {}
+
+      let audioCtx = null;
+      const activeVoices = new Map();
+      const pressedNoteCounts = new Map();
+      const activePointers = new Map();
+      const activeKbdNotes = new Map();
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function midiToFreq(midi) {
+        return 440 * Math.pow(2, (midi - 69) / 12);
+      }
+
+      function noteToMidi(noteId) {
+        const m = /^([A-G]#?)([0-8])$/.exec(String(noteId).trim().toUpperCase());
+        if (!m) return null;
+        const idx = NOTE_NAMES.indexOf(m[1]);
+        if (idx === -1) return null;
+        return (parseInt(m[2], 10) + 1) * 12 + idx;
+      }
+
+      function playTone(noteId, midi) {
+        ensureAudio();
+        stopTone(noteId, true);
+
+        const now = audioCtx.currentTime;
+        const freq = midiToFreq(midi);
+        const master = audioCtx.createGain();
+        master.gain.setValueAtTime(0.0001, now);
+        master.gain.linearRampToValueAtTime(state.volume * 0.42, now + 0.012);
+
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+
+        if (state.soundType === 'piano') {
+          osc1.type = 'triangle';
+          osc2.type = 'sine';
+          osc1.frequency.setValueAtTime(freq, now);
+          osc2.frequency.setValueAtTime(freq * 2, now);
+        } else if (state.soundType === 'epiano') {
+          osc1.type = 'sine';
+          osc2.type = 'triangle';
+          osc1.frequency.setValueAtTime(freq, now);
+          osc2.frequency.setValueAtTime(freq * 3, now);
+        } else {
+          osc1.type = 'sawtooth';
+          osc2.type = 'triangle';
+          osc1.frequency.setValueAtTime(freq, now);
+          osc2.frequency.setValueAtTime(freq * 1.005, now);
+        }
+
+        const g2 = audioCtx.createGain();
+        g2.gain.setValueAtTime(state.soundType === 'piano' ? 0.25 : 0.16, now);
+
+        osc1.connect(master);
+        osc2.connect(g2);
+        g2.connect(master);
+        master.connect(audioCtx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+
+        activeVoices.set(noteId, { osc1, osc2, master });
+      }
+
+      function stopTone(noteId, immediate = false) {
+        const voice = activeVoices.get(noteId);
+        if (!voice || !audioCtx) return;
+
+        const now = audioCtx.currentTime;
+        const rel = immediate ? 0.03 : (state.sustain ? 1.2 : 0.22);
+
+        voice.master.gain.cancelScheduledValues(now);
+        voice.master.gain.setValueAtTime(Math.max(voice.master.gain.value, 0.0001), now);
+        voice.master.gain.exponentialRampToValueAtTime(0.0001, now + rel);
+
+        const stopAt = now + rel + 0.04;
+        try {
+          voice.osc1.stop(stopAt);
+          voice.osc2.stop(stopAt);
+        } catch (_) {}
+
+        activeVoices.delete(noteId);
+      }
+
+      function updateActiveDisplay() {
+        const names = Array.from(pressedNoteCounts.keys());
+        activeNotesDisplay.textContent = names.length ? `Hang: ${names.join(' ')}` : 'Hang: —';
+      }
+
+      function pressNote(noteId, midi, fromPlayback = false) {
+        const prev = pressedNoteCounts.get(noteId) || 0;
+        pressedNoteCounts.set(noteId, prev + 1);
+
+        const el = pianoKeysEl.querySelector(`[data-note="${noteId}"]`);
+        if (el) {
+          el.classList.add('active');
+          if (fromPlayback) scrollKeyIntoViewIfNeeded(el);
+        }
+
+        if (prev === 0) {
+          playTone(noteId, midi);
+          if (state.isRecording && !fromPlayback) {
+            state.recordedEvents.push({
+              type: 'down',
+              noteId,
+              midi,
+              t: performance.now() - state.recStartTime
+            });
+            updateRecInfo();
+          }
+        }
+        if (!fromPlayback && micState.rangeCaptureTarget) {
+          const f = midiToFreq(midi);
+          if (micState.rangeCaptureTarget === 'low') {
+            micState.customLowFreq = Number(f.toFixed(1));
+            rangeCalStatus.textContent = `Legmélyebb hang beállítva (${noteId}): ${micState.customLowFreq.toFixed(1)} Hz.`;
+          } else if (micState.rangeCaptureTarget === 'high') {
+            micState.customHighFreq = Number(f.toFixed(1));
+            rangeCalStatus.textContent = `Legmagasabb hang beállítva (${noteId}): ${micState.customHighFreq.toFixed(1)} Hz.`;
+          }
+          micState.rangeCaptureTarget = null;
+          saveMicCal();
+          updateRangeCalUI();
+        }
+        if (!fromPlayback && reflexState.active && reflexState.targetNoteId) {
+          handleReflexPress(noteId);
+        }
+        updateActiveDisplay();
+      }
+
+      function releaseNote(noteId, fromPlayback = false) {
+        const prev = pressedNoteCounts.get(noteId) || 0;
+        if (prev <= 1) {
+          pressedNoteCounts.delete(noteId);
+          const el = pianoKeysEl.querySelector(`[data-note="${noteId}"]`);
+          if (el) el.classList.remove('active');
+          stopTone(noteId, false);
+          if (state.isRecording && !fromPlayback) {
+            state.recordedEvents.push({
+              type: 'up',
+              noteId,
+              t: performance.now() - state.recStartTime
+            });
+          }
+        } else {
+          pressedNoteCounts.set(noteId, prev - 1);
+        }
+        updateActiveDisplay();
+      }
+
+      function getKeyWidths() {
+        return state.wideKeys ? { white: 66, black: 40 } : { white: 50, black: 32 };
+      }
+
+      function scrollKeyIntoViewIfNeeded(keyEl) {
+        if (!keyEl || !pianoScrollEl) return;
+        const viewLeft = pianoScrollEl.scrollLeft;
+        const viewRight = viewLeft + pianoScrollEl.clientWidth;
+        const keyLeft = keyEl.offsetLeft;
+        const keyRight = keyLeft + keyEl.offsetWidth;
+        if (keyLeft < viewLeft + 12 || keyRight > viewRight - 12) {
+          const targetScroll = Math.max(0, keyLeft - (pianoScrollEl.clientWidth - keyEl.offsetWidth) / 2);
+          pianoScrollEl.scrollTo({ left: targetScroll, behavior: 'auto' });
+        }
+      }
+
+      function updateJumpButtonHighlight(activeOct) {
+        octJumpBtns.forEach(btn => {
+          const btnOct = parseInt(btn.dataset.jumpOctave, 10);
+          btn.classList.toggle('active', btnOct === activeOct);
+        });
+      }
+
+      function jumpToOctave(octave, smooth = true) {
+        const targetKey = pianoKeysEl.querySelector(`[data-note="C${octave}"]`);
+        if (!targetKey || !pianoScrollEl) return;
+        const nextKbdOct = Math.min(5, Math.max(3, octave));
+        if (state.kbdBaseOctave !== nextKbdOct) {
+          state.kbdBaseOctave = nextKbdOct;
+          updateKbdLabels();
+        }
+        pianoScrollEl.scrollTo({ left: targetKey.offsetLeft, behavior: smooth ? 'smooth' : 'auto' });
+        updateJumpButtonHighlight(octave);
+      }
+
+      function syncMinimapFromScroll() {
+        const maxScroll = Math.max(0, pianoScrollEl.scrollWidth - pianoScrollEl.clientWidth);
+        octaveMinimapSlider.value = maxScroll > 0
+          ? Math.round((pianoScrollEl.scrollLeft / maxScroll) * 1000)
+          : 0;
+
+        const whiteEls = Array.from(pianoKeysEl.querySelectorAll('.key-white'));
+        if (!whiteEls.length) return;
+
+        const viewLeft = pianoScrollEl.scrollLeft;
+        const viewRight = viewLeft + pianoScrollEl.clientWidth;
+
+        const visibleWhites = whiteEls.filter(el => {
+          const left = el.offsetLeft;
+          const right = left + el.offsetWidth;
+          return right > viewLeft + 2 && left < viewRight - 2;
+        });
+
+        if (visibleWhites.length) {
+          const firstNote = visibleWhites[0].dataset.note;
+          const lastNote = visibleWhites[visibleWhites.length - 1].dataset.note;
+          visibleRangeDisplay.textContent = `Látható: ${firstNote}–${lastNote}`;
+          const firstOct = parseInt(firstNote.replace(/\D/g, ''), 10);
+          updateJumpButtonHighlight(Math.min(6, Math.max(3, firstOct)));
+        }
+      }
+
+      function updateKbdLabels() {
+        const allKeys = pianoKeysEl.querySelectorAll('[data-midi]');
+        const baseMidi = (state.kbdBaseOctave + 1) * 12;
+        allKeys.forEach(el => {
+          const midi = parseInt(el.dataset.midi, 10);
+          const offset = midi - baseMidi;
+          const label = offset >= 0 ? (REVERSE_KBD[offset] || '') : '';
+          let kbdEl = el.querySelector('.kbd-label');
+          if (label) {
+            if (!kbdEl) {
+              kbdEl = document.createElement('span');
+              kbdEl.className = 'kbd-label';
+              el.appendChild(kbdEl);
+            }
+            kbdEl.textContent = label;
+          } else if (kbdEl) {
+            kbdEl.remove();
+          }
+        });
+      }
+
+      function renderPiano() {
+        const prevMax = pianoScrollEl.scrollWidth - pianoScrollEl.clientWidth;
+        const prevRatio = prevMax > 0 ? pianoScrollEl.scrollLeft / prevMax : null;
+
+        pianoKeysEl.innerHTML = '';
+        const { white: whiteW, black: blackW } = getKeyWidths();
+        document.documentElement.style.setProperty('--white-w', `${whiteW}px`);
+        document.documentElement.style.setProperty('--black-w', `${blackW}px`);
+        pianoKeysEl.classList.toggle('hide-labels', !state.showLabels);
+
+        const startOct = state.startOctave;
+        const totalSemitones = 37;
+        let whiteIndex = 0;
+        const blackKeys = [];
+
+        for (let i = 0; i < totalSemitones; i++) {
+          const semitone = i % 12;
+          const octave = startOct + Math.floor(i / 12);
+          const noteName = NOTE_NAMES[semitone];
+          const noteId = `${noteName}${octave}`;
+          const midi = (octave + 1) * 12 + semitone;
+
+          if (WHITE_OFFSETS.includes(semitone)) {
+            const keyEl = document.createElement('div');
+            keyEl.className = 'key-white';
+            keyEl.dataset.note = noteId;
+            keyEl.dataset.midi = midi;
+            keyEl.innerHTML = `<span class="note-label">${noteName}${semitone === 0 ? octave : ''}</span>`;
+            pianoKeysEl.appendChild(keyEl);
+
+            if (BLACK_MAP[semitone] && i + 1 < totalSemitones) {
+              const bName = BLACK_MAP[semitone];
+              const bEl = document.createElement('div');
+              bEl.className = 'key-black';
+              bEl.dataset.note = `${bName}${octave}`;
+              bEl.dataset.midi = midi + 1;
+              bEl.style.left = `${(whiteIndex + 1) * whiteW - blackW / 2}px`;
+              bEl.innerHTML = `<span class="note-label">${bName}</span>`;
+              blackKeys.push(bEl);
+            }
+            whiteIndex++;
+          }
+        }
+
+        blackKeys.forEach(el => pianoKeysEl.appendChild(el));
+        pianoKeysEl.style.width = `${whiteIndex * whiteW}px`;
+        updateKbdLabels();
+
+        if (prevRatio !== null) {
+          const newMax = Math.max(0, pianoScrollEl.scrollWidth - pianoScrollEl.clientWidth);
+          pianoScrollEl.scrollLeft = prevRatio * newMax;
+        }
+        syncMinimapFromScroll();
+        applyReflexHint();
+      }
+
+      function getKeyAtPoint(clientX, clientY) {
+        const el = document.elementFromPoint(clientX, clientY);
+        return el ? el.closest('[data-note]') : null;
+      }
+
+      pianoKeysEl.addEventListener('pointerdown', (e) => {
+        ensureAudio();
+        const keyEl = e.target.closest('[data-note]');
+        if (!keyEl) return;
+        e.preventDefault();
+        pianoKeysEl.setPointerCapture(e.pointerId);
+        const noteId = keyEl.dataset.note;
+        const midi = parseInt(keyEl.dataset.midi, 10);
+        activePointers.set(e.pointerId, noteId);
+        pressNote(noteId, midi);
+      });
+
+      pianoKeysEl.addEventListener('pointermove', (e) => {
+        if (!activePointers.has(e.pointerId)) return;
+        e.preventDefault();
+        const prevNote = activePointers.get(e.pointerId);
+        const keyEl = getKeyAtPoint(e.clientX, e.clientY);
+        const nextNote = keyEl ? keyEl.dataset.note : null;
+        if (nextNote !== prevNote) {
+          if (prevNote) releaseNote(prevNote);
+          if (keyEl && nextNote) {
+            activePointers.set(e.pointerId, nextNote);
+            pressNote(nextNote, parseInt(keyEl.dataset.midi, 10));
+          } else {
+            activePointers.set(e.pointerId, null);
+          }
+        }
+      });
+
+      function endPointer(e) {
+        if (!activePointers.has(e.pointerId)) return;
+        const noteId = activePointers.get(e.pointerId);
+        activePointers.delete(e.pointerId);
+        if (noteId) releaseNote(noteId);
+      }
+
+      pianoKeysEl.addEventListener('pointerup', endPointer);
+      pianoKeysEl.addEventListener('pointercancel', endPointer);
+      pianoKeysEl.addEventListener('lostpointercapture', endPointer);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+        if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+        const key = e.key.toLowerCase();
+        if (!(key in KEYBOARD_MAP)) return;
+        const offset = KEYBOARD_MAP[key];
+        const octave = state.kbdBaseOctave + Math.floor(offset / 12);
+        const semitone = offset % 12;
+        const noteId = `${NOTE_NAMES[semitone]}${octave}`;
+        const midi = (octave + 1) * 12 + semitone;
+        if (!activeKbdNotes.has(key)) {
+          activeKbdNotes.set(key, noteId);
+          pressNote(noteId, midi);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const key = e.key.toLowerCase();
+        if (activeKbdNotes.has(key)) {
+          const noteId = activeKbdNotes.get(key);
+          activeKbdNotes.delete(key);
+          releaseNote(noteId);
+        }
+      });
+
+      function updateRecInfo() {
+        const count = state.recordedEvents.filter(ev => ev.type === 'down').length;
+        const elapsed = state.isRecording
+          ? (performance.now() - state.recStartTime) / 1000
+          : (state.recordedEvents.length ? state.recordedEvents[state.recordedEvents.length - 1].t / 1000 : 0);
+        recInfo.textContent = `${count} hang • ${elapsed.toFixed(1)}s`;
+      }
+
+      function clearPlaybackTimers() {
+        state.playbackTimers.forEach(id => clearTimeout(id));
+        state.playbackTimers = [];
+        state.isPlayingRec = false;
+      }
+
+      function stopAll() {
+        clearPlaybackTimers();
+        state.songTimers.forEach(id => clearTimeout(id));
+        state.songTimers = [];
+        if (state.isRecording) {
+          state.isRecording = false;
+          recBtn.classList.remove('rec-active');
+          recDot.classList.remove('rec');
+          clearInterval(state.recTickTimer);
+          state.recTickTimer = null;
+        }
+        sheetNotes.querySelectorAll('.sheet-chip.current').forEach(el => el.classList.remove('current'));
+        updateRecInfo();
+      }
+
+      function releaseAllActiveNotes() {
+        const noteIds = Array.from(pressedNoteCounts.keys());
+        pressedNoteCounts.clear();
+        pianoKeysEl.querySelectorAll('[data-note].active').forEach(el => el.classList.remove('active'));
+        noteIds.forEach(noteId => stopTone(noteId, true));
+        Array.from(activeVoices.keys()).forEach(noteId => stopTone(noteId, true));
+        updateActiveDisplay();
+      }
+
+      recBtn.addEventListener('click', () => {
+        ensureAudio();
+        if (state.isRecording) {
+          stopAll();
+          return;
+        }
+        stopAll();
+        state.recordedEvents = [];
+        state.isRecording = true;
+        state.recStartTime = performance.now();
+        recBtn.classList.add('rec-active');
+        recDot.classList.add('rec');
+        state.recTickTimer = setInterval(updateRecInfo, 100);
+        updateRecInfo();
+      });
+
+      stopBtn.addEventListener('click', () => {
+        stopAll();
+        releaseAllActiveNotes();
+      });
+
+      function playRecordingOnce() {
+        if (!state.recordedEvents.length) return;
+        clearPlaybackTimers();
+        state.isPlayingRec = true;
+        const endT = state.recordedEvents[state.recordedEvents.length - 1].t + 350;
+
+        state.recordedEvents.forEach(ev => {
+          const id = setTimeout(() => {
+            if (ev.type === 'down') pressNote(ev.noteId, ev.midi, true);
+            else releaseNote(ev.noteId, true);
+          }, ev.t);
+          state.playbackTimers.push(id);
+        });
+
+        const endId = setTimeout(() => {
+          state.isPlayingRec = false;
+          if (state.loopRec) playRecordingOnce();
+        }, endT);
+        state.playbackTimers.push(endId);
+      }
+
+      playBtn.addEventListener('click', () => {
+        ensureAudio();
+        if (state.isRecording) stopAll();
+        playRecordingOnce();
+      });
+
+      loopBtn.addEventListener('click', () => {
+        state.loopRec = !state.loopRec;
+        loopBtn.classList.toggle('active', state.loopRec);
+      });
+
+      clearRecBtn.addEventListener('click', () => {
+        stopAll();
+        state.recordedEvents = [];
+        updateRecInfo();
+      });
+
+      function renderBeatDots() {
+        beatDotsEl.innerHTML = '';
+        for (let i = 0; i < state.timeSig; i++) {
+          const dot = document.createElement('div');
+          dot.className = 'beat-dot';
+          beatDotsEl.appendChild(dot);
+        }
+      }
+
+      function playClick(accent) {
+        ensureAudio();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(accent ? 1100 : 780, now);
+        gain.gain.setValueAtTime(accent ? 0.14 : 0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.05);
+      }
+
+      function tickMetro() {
+        const dots = beatDotsEl.querySelectorAll('.beat-dot');
+        dots.forEach((d, idx) => {
+          const now = idx === state.currentBeat;
+          d.classList.toggle('now', now);
+          d.classList.toggle('accent', now && idx === 0);
+        });
+        playClick(state.currentBeat === 0);
+        state.currentBeat = (state.currentBeat + 1) % state.timeSig;
+      }
+
+      function restartMetro() {
+        if (state.metroTimer) clearInterval(state.metroTimer);
+        if (!state.metroOn) return;
+        state.currentBeat = 0;
+        tickMetro();
+        state.metroTimer = setInterval(tickMetro, 60000 / state.bpm);
+      }
+
+      metroBtn.addEventListener('click', () => {
+        state.metroOn = !state.metroOn;
+        metroBtn.classList.toggle('active', state.metroOn);
+        metroDot.classList.toggle('on', state.metroOn);
+        if (state.metroOn) {
+          restartMetro();
+        } else {
+          clearInterval(state.metroTimer);
+          state.metroTimer = null;
+          beatDotsEl.querySelectorAll('.beat-dot').forEach(d => d.classList.remove('now', 'accent'));
+        }
+      });
+
+      function setBpm(val) {
+        state.bpm = Math.min(200, Math.max(40, val));
+        bpmValue.textContent = `${state.bpm} BPM`;
+        if (state.metroOn) restartMetro();
+      }
+
+      bpmMinus.addEventListener('click', () => setBpm(state.bpm - 5));
+      bpmPlus.addEventListener('click', () => setBpm(state.bpm + 5));
+      timeSigSelect.addEventListener('change', (e) => {
+        state.timeSig = parseInt(e.target.value, 10);
+        state.currentBeat = 0;
+        renderBeatDots();
+      });
+
+      function parseToken(tok) {
+        const parts = tok.split(':');
+        const note = parts[0].trim();
+        const rawDur = parts[1] !== undefined ? parseFloat(parts[1]) : 1;
+        const dur = Number.isFinite(rawDur) && rawDur > 0 ? Math.min(8, rawDur) : 1;
+        return { note, dur };
+      }
+
+      function isDefaultSong(id) {
+        return DEFAULT_SONGS.some(d => d.id === id);
+      }
+
+      function loadSongs() {
+        let savedList = [];
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          if (Array.isArray(parsed)) savedList = parsed;
+        } catch (_) {}
+
+        const byId = new Map();
+        DEFAULT_SONGS.forEach(d => byId.set(d.id, { ...d, _edited: false }));
+        savedList.forEach(s => {
+          if (!s || !s.id) return;
+          const isDef = isDefaultSong(s.id);
+          byId.set(s.id, { ...s, _edited: isDef });
+        });
+
+        state.songs = Array.from(byId.values());
+        if (!state.songs.some(s => s.id === state.selectedSongId)) {
+          state.selectedSongId = state.songs[0]?.id || 'boci';
+        }
+      }
+
+      function persistSongs() {
+        const toSave = state.songs.map(({ _edited, ...rest }) => rest);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+      }
+
+      function renderSongSelect() {
+        songSelect.innerHTML = '';
+        reflexSongSelect.innerHTML = '';
+        state.songs.forEach(s => {
+          const opt = document.createElement('option');
+          opt.value = s.id;
+          const mark = isDefaultSong(s.id) && s._edited ? ' *' : '';
+          opt.textContent = `${s.title}${mark} (${s.bpm} BPM)`;
+          if (s.id === state.selectedSongId) opt.selected = true;
+          songSelect.appendChild(opt);
+
+          const rOpt = document.createElement('option');
+          rOpt.value = s.id;
+          rOpt.textContent = `${s.title}${mark}`;
+          if (s.id === state.selectedSongId) rOpt.selected = true;
+          reflexSongSelect.appendChild(rOpt);
+        });
+      }
+
+      function getCurrentSong() {
+        return state.songs.find(s => s.id === state.selectedSongId) || state.songs[0];
+      }
+
+      function syncEditorToCurrentSong() {
+        const song = getCurrentSong();
+        if (!song) return;
+        songTitleInput.value = song.title;
+        songTempoInput.value = song.bpm;
+        songNotesInput.value = song.notes;
+
+        const isDef = isDefaultSong(song.id);
+        resetSongBtn.style.display = isDef ? 'inline-block' : 'none';
+        resetSongBtn.disabled = !(isDef && song._edited);
+        deleteSongBtn.style.display = isDef ? 'none' : 'inline-block';
+
+        if (isDef && song._edited) {
+          songEditStatus.textContent = 'Módosított alap kotta (*)';
+        } else if (isDef) {
+          songEditStatus.textContent = 'Alap kotta (szerkeszthető)';
+        } else {
+          songEditStatus.textContent = 'Saját kotta';
+        }
+      }
+
+      function renderSheetDisplay() {
+        const song = getCurrentSong();
+        sheetNotes.innerHTML = '';
+        if (!song) return;
+        const tokens = song.notes.trim().split(/\s+/).filter(Boolean);
+        tokens.forEach((tok, idx) => {
+          const { note, dur } = parseToken(tok);
+          const chip = document.createElement('span');
+          chip.className = 'sheet-chip';
+          chip.dataset.idx = idx;
+          chip.textContent = dur !== 1 ? `${note} (${dur})` : note;
+          chip.title = (note !== '-' && note !== '.') ? 'Kattints a lejátszáshoz' : 'Szünet';
+          chip.addEventListener('click', () => {
+            ensureAudio();
+            stopAll();
+            releaseAllActiveNotes();
+            sheetNotes.querySelectorAll('.sheet-chip').forEach(c => c.classList.remove('current'));
+            chip.classList.add('current');
+
+            if (note !== '-' && note !== '.') {
+              const midi = noteToMidi(note);
+              if (midi !== null) {
+                const noteId = note.toUpperCase();
+                const song = getCurrentSong();
+                const beatMs = 60000 / Math.max(40, song?.bpm || 110);
+                const holdMs = Math.max(180, beatMs * dur * 0.85);
+                pressNote(noteId, midi, true);
+                const relId = setTimeout(() => {
+                  releaseNote(noteId, true);
+                  chip.classList.remove('current');
+                }, holdMs);
+                state.songTimers.push(relId);
+                return;
+              }
+            }
+            const clearId = setTimeout(() => chip.classList.remove('current'), 220);
+            state.songTimers.push(clearId);
+          });
+          sheetNotes.appendChild(chip);
+        });
+        syncEditorToCurrentSong();
+      }
+
+      toggleSheetBtn.addEventListener('click', () => {
+        const open = sheetBody.classList.toggle('open');
+        toggleSheetBtn.textContent = open ? '🎼 Kottatartó bezárása' : '🎼 Kottatartó megnyitása';
+        if (open) syncEditorToCurrentSong();
+      });
+
+      songSelect.addEventListener('change', (e) => {
+        state.selectedSongId = e.target.value;
+        renderSheetDisplay();
+      });
+
+      stopSongBtn.addEventListener('click', () => {
+        stopAll();
+        releaseAllActiveNotes();
+      });
+
+      playSongBtn.addEventListener('click', () => {
+        ensureAudio();
+        stopAll();
+        releaseAllActiveNotes();
+        const song = getCurrentSong();
+        if (!song) return;
+        const tokens = song.notes.trim().split(/\s+/).filter(Boolean);
+        const beatMs = 60000 / Math.max(40, song.bpm || 110);
+
+        let cursorMs = 0;
+        tokens.forEach((tok, idx) => {
+          const { note, dur } = parseToken(tok);
+          const startMs = cursorMs;
+          const stepMs = beatMs * dur;
+          cursorMs += stepMs;
+
+          const id = setTimeout(() => {
+            sheetNotes.querySelectorAll('.sheet-chip').forEach(c => c.classList.remove('current'));
+            const chip = sheetNotes.querySelector(`[data-idx="${idx}"]`);
+            if (chip) chip.classList.add('current');
+
+            if (note !== '-' && note !== '.') {
+              const midi = noteToMidi(note);
+              if (midi !== null) {
+                const noteId = note.toUpperCase();
+                pressNote(noteId, midi, true);
+                const gateRatio = dur >= 2 ? 0.92 : 0.82;
+                const relId = setTimeout(() => releaseNote(noteId, true), Math.max(60, stepMs * gateRatio));
+                state.songTimers.push(relId);
+              }
+            }
+          }, startMs);
+          state.songTimers.push(id);
+        });
+
+        const clearId = setTimeout(() => {
+          sheetNotes.querySelectorAll('.sheet-chip').forEach(c => c.classList.remove('current'));
+        }, cursorMs + 250);
+        state.songTimers.push(clearId);
+      });
+
+      updateSongBtn.addEventListener('click', () => {
+        const current = getCurrentSong();
+        if (!current) return;
+        const title = songTitleInput.value.trim() || current.title;
+        const notes = songNotesInput.value.trim();
+        const bpm = Math.min(220, Math.max(40, parseInt(songTempoInput.value, 10) || current.bpm || 110));
+        if (!notes) return;
+
+        current.title = title;
+        current.bpm = bpm;
+        current.notes = notes;
+        if (isDefaultSong(current.id)) current._edited = true;
+
+        persistSongs();
+        renderSongSelect();
+        renderSheetDisplay();
+        songEditStatus.textContent = 'Módosítás elmentve!';
+      });
+
+      saveSongBtn.addEventListener('click', () => {
+        const title = songTitleInput.value.trim();
+        const notes = songNotesInput.value.trim();
+        const bpm = Math.min(220, Math.max(40, parseInt(songTempoInput.value, 10) || 110));
+        if (!title || !notes) return;
+        const newSong = { id: 'custom_' + Date.now(), title, bpm, notes, _edited: false };
+        state.songs.push(newSong);
+        state.selectedSongId = newSong.id;
+        persistSongs();
+        renderSongSelect();
+        renderSheetDisplay();
+      });
+
+      resetSongBtn.addEventListener('click', () => {
+        const def = DEFAULT_SONGS.find(d => d.id === state.selectedSongId);
+        if (!def) return;
+        const idx = state.songs.findIndex(s => s.id === def.id);
+        if (idx !== -1) {
+          state.songs[idx] = { ...def, _edited: false };
+        }
+        persistSongs();
+        renderSongSelect();
+        renderSheetDisplay();
+        songEditStatus.textContent = 'Visszaállítva az alapértelmezettre.';
+      });
+
+      deleteSongBtn.addEventListener('click', () => {
+        if (isDefaultSong(state.selectedSongId)) return;
+        state.songs = state.songs.filter(s => s.id !== state.selectedSongId);
+        state.selectedSongId = state.songs[0]?.id || 'boci';
+        persistSongs();
+        renderSongSelect();
+        renderSheetDisplay();
+      });
+
+      saveRecToSheetBtn.addEventListener('click', () => {
+        const notes = state.recordedEvents.filter(e => e.type === 'down').map(e => e.noteId);
+        if (!notes.length) return;
+        const newSong = {
+          id: 'rec_' + Date.now(),
+          title: `Felvétel ${new Date().toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' })}`,
+          bpm: state.bpm,
+          notes: notes.join(' '),
+          _edited: false
+        };
+        state.songs.push(newSong);
+        state.selectedSongId = newSong.id;
+        persistSongs();
+        renderSongSelect();
+        renderSheetDisplay();
+        sheetBody.classList.add('open');
+        toggleSheetBtn.textContent = '🎼 Kottatartó bezárása';
+      });
+
+      soundSelect.addEventListener('change', (e) => { state.soundType = e.target.value; });
+      volumeSlider.addEventListener('input', (e) => {
+        state.volume = parseInt(e.target.value, 10) / 100;
+        volumeValue.textContent = `${e.target.value}%`;
+      });
+      sustainBtn.addEventListener('click', () => {
+        state.sustain = !state.sustain;
+        sustainBtn.classList.toggle('active', state.sustain);
+        sustainDot.classList.toggle('on', state.sustain);
+      });
+      sizeBtn.addEventListener('click', () => {
+        state.wideKeys = !state.wideKeys;
+        sizeBtn.textContent = `Billentyű: ${state.wideKeys ? 'Széles' : 'Normál'}`;
+        renderPiano();
+      });
+      labelsBtn.addEventListener('click', () => {
+        state.showLabels = !state.showLabels;
+        labelsBtn.classList.toggle('active', state.showLabels);
+        labelsBtn.textContent = `Feliratok: ${state.showLabels ? 'BE' : 'KI'}`;
+        pianoKeysEl.classList.toggle('hide-labels', !state.showLabels);
+      });
+
+      octaveMinimapSlider.addEventListener('input', (e) => {
+        const ratio = parseInt(e.target.value, 10) / 1000;
+        const maxScroll = Math.max(0, pianoScrollEl.scrollWidth - pianoScrollEl.clientWidth);
+        pianoScrollEl.scrollLeft = ratio * maxScroll;
+      });
+      pianoScrollEl.addEventListener('scroll', syncMinimapFromScroll, { passive: true });
+      window.addEventListener('resize', syncMinimapFromScroll);
+
+      octJumpBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          jumpToOctave(parseInt(btn.dataset.jumpOctave, 10), true);
+        });
+      });
+
+
+      function clearReflexHint() {
+        pianoKeysEl.querySelectorAll('.reflex-hint').forEach(el => el.classList.remove('reflex-hint'));
+      }
+
+      function applyReflexHint() {
+        clearReflexHint();
+        if (!reflexState.active || !reflexState.showHint || !reflexState.targetNoteId) return;
+        const el = pianoKeysEl.querySelector(`[data-note="${reflexState.targetNoteId}"]`);
+        if (el) el.classList.add('reflex-hint');
+      }
+
+      function updateReflexStats() {
+        reflexBestEl.textContent = reflexState.bestMs !== null ? `${reflexState.bestMs} ms` : '—';
+        reflexStreakEl.textContent = reflexState.streak;
+        reflexScoreEl.textContent = reflexState.score;
+        reflexErrorsEl.textContent = reflexState.errors;
+        if (reflexState.times.length) {
+          const avg = Math.round(reflexState.times.reduce((a, b) => a + b, 0) / reflexState.times.length);
+          reflexAvgEl.textContent = `${avg} ms`;
+        } else {
+          reflexAvgEl.textContent = '—';
+        }
+      }
+
+      function playReflexErrorBuzz() {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(145, now);
+        osc.frequency.linearRampToValueAtTime(105, now + 0.14);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+      }
+
+      function renderReflexRibbon() {
+        if (!reflexRibbonTrack) return;
+        const list = reflexState.queue;
+        if (!list.length) {
+          reflexRibbonTrack.innerHTML = '<span style="color:var(--muted);font-size:12px;">Indítsd el a játékot a sáv megjelenítéséhez.</span>';
+          reflexRibbonTrack.style.transform = 'translateX(0px)';
+          return;
+        }
+        const visibleCount = Math.min(list.length, reflexState.index + 12);
+        const startIdx = Math.max(0, reflexState.index - 1);
+        const chips = [];
+        for (let i = startIdx; i < visibleCount; i++) {
+          const item = list[i];
+          const noteLabel = typeof item === 'string' ? item : item.note;
+          const durVal = typeof item === 'string' ? 1 : item.dur;
+          const cls = ['reflex-chip'];
+          if (i < reflexState.index) cls.push('done');
+          else if (i === reflexState.index) {
+            cls.push('current');
+            if (reflexState.lastStatus === 'hit') cls.push('hit');
+            if (reflexState.lastStatus === 'miss') cls.push('miss');
+          }
+          const pct = (i === reflexState.index && reflexState.requiredHoldMs > 0)
+            ? Math.min(100, Math.round((reflexState.holdAccumMs / reflexState.requiredHoldMs) * 100))
+            : 0;
+          const durText = durVal !== 1 ? `<span class="reflex-chip-dur">${durVal}×</span>` : '';
+          chips.push(`<div class="${cls.join(' ')}"><span>${noteLabel}</span>${durText}<div class="reflex-hold-bar" style="width:${pct}%;"></div></div>`);
+        }
+        reflexRibbonTrack.innerHTML = chips.join('');
+        const shift = (reflexState.index - startIdx) * 86;
+        reflexRibbonTrack.style.transform = `translateX(${-shift}px)`;
+      }
+
+      function stopReflexHoldLoop() {
+        if (reflexState.holdRafId) {
+          cancelAnimationFrame(reflexState.holdRafId);
+          reflexState.holdRafId = null;
+        }
+        reflexState.holdingTarget = false;
+      }
+
+      function completeReflexTarget(noteId) {
+        stopReflexHoldLoop();
+        const dt = Math.round(performance.now() - reflexState.shownAt);
+        reflexState.times.push(dt);
+        reflexState.score += 1;
+        reflexState.streak += 1;
+        reflexState.lastStatus = 'hit';
+        reflexLastEl.textContent = `${dt} ms`;
+        if (reflexState.bestMs === null || dt < reflexState.bestMs) {
+          reflexState.bestMs = dt;
+          try { localStorage.setItem(REFLEX_BEST_KEY, String(dt)); } catch (_) {}
+        }
+        reflexTargetEl.classList.remove('miss');
+        reflexTargetEl.classList.add('hit');
+        reflexFeedbackEl.textContent = `Találat! ${noteId} (${dt} ms, tartás: ${Math.round(reflexState.holdAccumMs)} ms)`;
+        clearReflexHint();
+        updateReflexStats();
+        renderReflexRibbon();
+
+        reflexState.index += 1;
+        reflexState.nextTimer = setTimeout(() => {
+          reflexState.nextTimer = null;
+          reflexState.lastStatus = '';
+          reflexState.holdAccumMs = 0;
+          pickNextReflexNote();
+        }, 140);
+      }
+
+      function reflexHoldTick() {
+        if (!reflexState.active || !reflexState.holdingTarget || reflexState.nextTimer) {
+          reflexState.holdRafId = null;
+          return;
+        }
+        const now = performance.now();
+        const delta = Math.min(120, Math.max(0, now - reflexState.holdLastTick));
+        reflexState.holdLastTick = now;
+        reflexState.holdAccumMs += delta;
+
+        // Small forgiving tolerance (~82% of required short tap)
+        const threshold = Math.max(70, reflexState.requiredHoldMs * 0.55);
+        const pct = Math.min(100, Math.round((reflexState.holdAccumMs / reflexState.requiredHoldMs) * 100));
+        const currentChip = reflexRibbonTrack ? reflexRibbonTrack.querySelector('.reflex-chip.current .reflex-hold-bar') : null;
+        if (currentChip) currentChip.style.width = `${pct}%`;
+
+        if (reflexState.holdAccumMs >= threshold) {
+          completeReflexTarget(reflexState.targetNoteId);
+          return;
+        }
+        reflexState.holdRafId = requestAnimationFrame(reflexHoldTick);
+      }
+
+      function handleReflexRelease(noteId) {
+        if (!reflexState.active || !reflexState.targetNoteId) return;
+        const relNorm = String(noteId).toUpperCase();
+        const targetNorm = String(reflexState.targetNoteId).toUpperCase();
+        if (relNorm !== targetNorm) return;
+        const threshold = Math.max(70, reflexState.requiredHoldMs * 0.55);
+        if (reflexState.holdAccumMs >= threshold && !reflexState.nextTimer) {
+          completeReflexTarget(targetNorm);
+        } else {
+          stopReflexHoldLoop();
+          reflexState.holdAccumMs = 0;
+          renderReflexRibbon();
+        }
+      }
+
+      function getReflexPool() {
+        const mode = reflexModeSelect.value;
+        const allWhite = WHITE_OFFSETS;
+        const startOct = (mode === 'white_c3c5' || mode === 'all_c3c5') ? 3 : 2;
+        const endOct = (mode === 'white_c3c5' || mode === 'all_c3c5') ? 4 : 5;
+        const whiteOnly = mode.startsWith('white_');
+        const pool = [];
+        for (let oct = startOct; oct <= endOct; oct++) {
+          for (let s = 0; s < 12; s++) {
+            if (whiteOnly && !allWhite.includes(s)) continue;
+            pool.push(`${NOTE_NAMES[s]}${oct}`);
+          }
+        }
+        pool.push(endOct === 4 ? 'C5' : 'C6');
+        return pool;
+      }
+
+      function ensureEndlessQueue(minAhead = 14) {
+        const pool = getReflexPool();
+        const durs = [0.5, 1, 1, 2];
+        while (reflexState.queue.length < reflexState.index + minAhead) {
+          let nextNote = pool[Math.floor(Math.random() * pool.length)];
+          const prevItem = reflexState.queue[reflexState.queue.length - 1];
+          const prevNote = prevItem ? (typeof prevItem === 'string' ? prevItem : prevItem.note) : null;
+          if (pool.length > 1 && nextNote === prevNote) {
+            nextNote = pool[(pool.indexOf(nextNote) + 1) % pool.length];
+          }
+          const dur = durs[Math.floor(Math.random() * durs.length)];
+          reflexState.queue.push({ note: nextNote, dur });
+        }
+      }
+
+      function computeRequiredHoldMs(dur) {
+        // Short, forgiving tap requirement with a small tolerance so long sheet notes don't force long holds
+        const beatMs = 60000 / Math.max(40, state.bpm || 100);
+        const scaled = beatMs * Math.min(1.5, Math.max(0.25, dur || 1)) * 0.28;
+        return Math.round(Math.min(260, Math.max(110, scaled)));
+      }
+
+      function buildSongReflexQueue(songId) {
+        const song = state.songs.find(s => s.id === songId) || getCurrentSong();
+        if (!song) return { title: '', notes: [] };
+        const notes = song.notes
+          .trim()
+          .split(/\s+/)
+          .map(tok => {
+            const parsed = parseToken(tok);
+            return { note: parsed.note.toUpperCase(), dur: parsed.dur };
+          })
+          .filter(item => item.note !== '-' && item.note !== '.' && noteToMidi(item.note) !== null);
+        return { title: song.title, notes };
+      }
+
+      function showReflexStep(item, previewAudio = false) {
+        const noteId = typeof item === 'string' ? item : item.note;
+        const dur = typeof item === 'string' ? 1 : (item.dur || 1);
+        stopReflexHoldLoop();
+        reflexState.holdAccumMs = 0;
+        reflexState.targetNoteId = noteId;
+        reflexState.targetMidi = noteToMidi(noteId);
+        reflexState.targetDur = dur;
+        reflexState.requiredHoldMs = computeRequiredHoldMs(dur);
+        reflexState.shownAt = performance.now();
+        reflexTargetEl.classList.remove('hit', 'miss');
+        if (reflexState.lastStatus === 'miss') reflexTargetEl.classList.add('miss');
+        const total = reflexModeSelect.value === 'sheet_song' ? reflexState.queue.length : 0;
+        const pos = total ? `${reflexState.index + 1}/${total}` : `#${reflexState.index + 1}`;
+        reflexTargetEl.textContent = `${noteId} (${pos})`;
+        renderReflexRibbon();
+        applyReflexHint();
+
+        const keyEl = pianoKeysEl.querySelector(`[data-note="${noteId}"]`);
+        if (keyEl) scrollKeyIntoViewIfNeeded(keyEl);
+
+        if (previewAudio && reflexState.targetMidi !== null) {
+          const demoId = `reflex_demo_${noteId}`;
+          playTone(demoId, reflexState.targetMidi);
+          const t = setTimeout(() => stopTone(demoId, false), 260);
+          state.songTimers.push(t);
+        }
+      }
+
+      function pickNextReflexNote() {
+        if (!reflexState.active) return;
+
+        if (reflexModeSelect.value === 'sheet_song') {
+          if (!reflexState.queue.length) {
+            const built = buildSongReflexQueue(reflexSongSelect.value);
+            reflexState.queue = built.notes;
+            reflexState.songTitle = built.title;
+            reflexState.index = 0;
+          }
+          if (!reflexState.queue.length) {
+            reflexFeedbackEl.textContent = 'A kiválasztott kottában nincs lejátszható hang.';
+            stopReflex();
+            return;
+          }
+          if (reflexState.index >= reflexState.queue.length) {
+            reflexTargetEl.classList.remove('miss');
+            reflexTargetEl.classList.add('hit');
+            reflexTargetEl.textContent = 'KÉSZ!';
+            clearReflexHint();
+            renderReflexRibbon();
+            reflexFeedbackEl.textContent = `Vége a kottának (${reflexState.songTitle})! Nyomd meg a Start gombot az újrajátszáshoz.`;
+            reflexState.active = false;
+            reflexState.targetNoteId = null;
+            return;
+          }
+          const next = reflexState.queue[reflexState.index];
+          showReflexStep(next, reflexState.index === 0);
+          reflexFeedbackEl.textContent = `${reflexState.songTitle} — ${reflexState.index + 1}/${reflexState.queue.length}: a sáv várja a(z) ${next} hangot.`;
+          return;
+        }
+
+        ensureEndlessQueue(14);
+        const next = reflexState.queue[reflexState.index];
+        showReflexStep(next, false);
+        reflexFeedbackEl.textContent = `Folyamatos sáv — várakozás a(z) ${next} hangra (csak jó hangra lép tovább).`;
+      }
+
+      function handleReflexPress(noteId) {
+        if (reflexState.nextTimer) return;
+        const pressedNorm = String(noteId).toUpperCase();
+        const targetNorm = String(reflexState.targetNoteId || '').toUpperCase();
+        if (pressedNorm === targetNorm) {
+          reflexState.holdingTarget = true;
+          reflexState.holdLastTick = performance.now();
+          reflexState.lastStatus = '';
+          reflexTargetEl.classList.remove('miss');
+          reflexFeedbackEl.textContent = `Tartsd egy pillanatig (${targetNorm})…`;
+          if (!reflexState.holdRafId) {
+            reflexState.holdRafId = requestAnimationFrame(reflexHoldTick);
+          }
+          // Short tap fallback: if user taps briefly (~75ms) and releases, still count as valid
+          setTimeout(() => {
+            if (reflexState.active && reflexState.holdingTarget && !reflexState.nextTimer && reflexState.targetNoteId === targetNorm) {
+              const threshold = Math.max(65, reflexState.requiredHoldMs * 0.55);
+              if (reflexState.holdAccumMs >= threshold) {
+                completeReflexTarget(targetNorm);
+              }
+            }
+          }, 115);
+        } else {
+          reflexState.errors += 1;
+          reflexState.lastStatus = 'miss';
+          const penalty = reflexPenaltySelect ? reflexPenaltySelect.value : 'streak';
+          let penMsg = '';
+          if (penalty === 'streak') {
+            reflexState.streak = 0;
+            penMsg = 'Széria nullázva.';
+          } else if (penalty === 'flash') {
+            reflexState.streak = 0;
+            playReflexErrorBuzz();
+            penMsg = 'Hibajelzés + széria nullázva.';
+          } else if (penalty === 'stepback') {
+            reflexState.streak = 0;
+            playReflexErrorBuzz();
+            if (reflexState.index > 0) {
+              reflexState.index -= 1;
+              penMsg = '1 hang vissza a sávon!';
+              pickNextReflexNote();
+            } else {
+              penMsg = 'Elején vagy, széria nullázva.';
+            }
+          } else {
+            penMsg = 'Büntetés kikapcsolva.';
+          }
+          reflexTargetEl.classList.remove('hit');
+          reflexTargetEl.classList.add('miss');
+          reflexFeedbackEl.textContent = `Rontás (${pressedNorm} ≠ ${targetNorm}) — ${penMsg} A sáv addig vár, amíg le nem ütöd a(z) ${reflexState.targetNoteId || targetNorm} hangot.`;
+          updateReflexStats();
+          renderReflexRibbon();
+        }
+      }
+
+      function stopReflex() {
+        reflexState.active = false;
+        stopReflexHoldLoop();
+        reflexState.holdAccumMs = 0;
+        if (reflexState.nextTimer) {
+          clearTimeout(reflexState.nextTimer);
+          reflexState.nextTimer = null;
+        }
+        reflexState.targetNoteId = null;
+        clearReflexHint();
+        reflexTargetEl.classList.remove('hit', 'miss');
+        reflexTargetEl.textContent = '—';
+        reflexFeedbackEl.textContent = 'Megállítva. Nyomd meg a Start gombot az újraindításhoz.';
+      }
+
+      toggleReflexBtn.addEventListener('click', () => {
+        const open = reflexBody.classList.toggle('open');
+        toggleReflexBtn.textContent = open ? '⚡ Reflex játék bezárása' : '⚡ Reflex játék megnyitása';
+      });
+
+      reflexStartBtn.addEventListener('click', () => {
+        ensureAudio();
+        stopAll();
+        reflexBody.classList.add('open');
+        toggleReflexBtn.textContent = '⚡ Reflex játék bezárása';
+        if (reflexState.nextTimer) clearTimeout(reflexState.nextTimer);
+        reflexState.nextTimer = null;
+        reflexState.active = true;
+        reflexState.times = [];
+        reflexState.streak = 0;
+        reflexState.score = 0;
+        reflexState.errors = 0;
+        reflexState.lastStatus = '';
+        reflexState.queue = [];
+        reflexState.index = 0;
+        reflexLastEl.textContent = '—';
+        updateReflexStats();
+        reflexFeedbackEl.textContent = 'Üsd le a kijelzett hangot minél hamarabb!';
+        pickNextReflexNote();
+      });
+
+      reflexStopBtn.addEventListener('click', stopReflex);
+
+      reflexHintBtn.addEventListener('click', () => {
+        reflexState.showHint = !reflexState.showHint;
+        reflexHintBtn.classList.toggle('active', reflexState.showHint);
+        reflexHintBtn.textContent = `Segítség: ${reflexState.showHint ? 'BE' : 'KI'}`;
+        applyReflexHint();
+      });
+
+      reflexModeSelect.addEventListener('change', () => {
+        reflexSongSelect.style.display = reflexModeSelect.value === 'sheet_song' ? 'inline-block' : 'none';
+        reflexState.queue = [];
+        reflexState.index = 0;
+        if (reflexState.active) pickNextReflexNote();
+      });
+
+      reflexSongSelect.addEventListener('change', () => {
+        state.selectedSongId = reflexSongSelect.value;
+        songSelect.value = reflexSongSelect.value;
+        renderSheetDisplay();
+        reflexState.queue = [];
+        reflexState.index = 0;
+        if (reflexState.active) pickNextReflexNote();
+      });
+
+
+      function updateMicGateUI() {
+        micGateVal.textContent = micState.gateRms.toFixed(2);
+        micMeterGate.style.left = `${Math.min(100, (micState.gateRms / 0.45) * 100)}%`;
+        micOffsetDisplay.textContent = `${micState.centsOffset >= 0 ? '+' : ''}${micState.centsOffset} cent`;
+        micGateModeBtn.textContent = micState.autoGate ? 'Küszöb: Auto' : 'Küszöb: Manuális';
+        micGateModeBtn.classList.toggle('active', micState.autoGate);
+        micGateSlider.disabled = micState.autoGate;
+        micGateSlider.style.opacity = micState.autoGate ? '0.6' : '1';
+      }
+
+      function saveMicCal() {
+        try {
+          localStorage.setItem(MIC_CAL_KEY, JSON.stringify({
+            centsOffset: micState.centsOffset,
+            gateRms: micState.gateRms,
+            customLowFreq: micState.customLowFreq,
+            customHighFreq: micState.customHighFreq,
+            autoGate: micState.autoGate
+          }));
+        } catch (_) {}
+      }
+
+      function updateCalStepsUI() {
+        const count = micState.calSamples.length;
+        calSteps.querySelectorAll('.cal-step').forEach((el, idx) => {
+          el.classList.toggle('done', idx < count);
+          el.classList.toggle('active', idx === count && micState.calibrating);
+        });
+        if (count === 0) {
+          calInstruction.textContent = '1/3: Üsd le a Közép C (C4) billentyűt!';
+        } else if (count === 1) {
+          calInstruction.textContent = '2/3: Engedd fel, majd üsd le újra a C4-et!';
+        } else if (count === 2) {
+          calInstruction.textContent = '3/3: Még egyszer, utoljára üsd le a C4-et!';
+        } else {
+          calInstruction.textContent = 'Kész! Kalibráció elmentve.';
+        }
+        calSamplesText.textContent = micState.calSamples.length
+          ? 'Mérések: ' + micState.calSamples.map(f => `${f.toFixed(1)} Hz`).join(' • ')
+          : '';
+      }
+
+      // Simple autocorrelation pitch detector (mono)
+      function detectPitch(buf, sampleRate) {
+        let rms = 0;
+        for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+        rms = Math.sqrt(rms / buf.length);
+
+        const gate = micState.calibrating ? Math.max(0.02, micState.gateRms * 0.5) : micState.gateRms;
+        if (rms < gate) return { freq: -1, rms };
+
+        // Trim edges for cleaner autocorrelation
+        let r1 = 0;
+        let r2 = buf.length - 1;
+        const thres = 0.2;
+        for (let i = 0; i < buf.length / 2; i++) {
+          if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+        }
+        for (let i = 1; i < buf.length / 2; i++) {
+          if (Math.abs(buf[buf.length - i]) < thres) { r2 = buf.length - i; break; }
+        }
+        const trimmed = buf.slice(r1, r2);
+        const len = trimmed.length;
+        if (len < 64) return { freq: -1, rms };
+
+        const c = new Float32Array(len);
+        for (let i = 0; i < len; i++) {
+          let sum = 0;
+          for (let j = 0; j < len - i; j++) sum += trimmed[j] * trimmed[j + i];
+          c[i] = sum;
+        }
+
+        let d = 0;
+        while (d < len - 1 && c[d] > c[d + 1]) d++;
+        let maxval = -1;
+        let maxpos = -1;
+        for (let i = d; i < len; i++) {
+          if (c[i] > maxval) {
+            maxval = c[i];
+            maxpos = i;
+          }
+        }
+        if (maxpos <= 0) return { freq: -1, rms };
+
+        let T0 = maxpos;
+        if (T0 > 0 && T0 < len - 1) {
+          const x1 = c[T0 - 1], x2 = c[T0], x3 = c[T0 + 1];
+          const a = (x1 + x3 - 2 * x2) / 2;
+          const b = (x3 - x1) / 2;
+          if (a) T0 = T0 - b / (2 * a);
+        }
+        const freq = sampleRate / T0;
+        if (!Number.isFinite(freq) || freq < 55 || freq > 1600) return { freq: -1, rms };
+        return { freq, rms };
+      }
+
+      function getEffectiveRangeFreqs() {
+        const defaultLow = midiToFreq(48); // C3
+        const defaultHigh = midiToFreq(84); // C6
+        const low = micState.customLowFreq || defaultLow;
+        const high = micState.customHighFreq || defaultHigh;
+        return { low, high, isCustom: Boolean(micState.customLowFreq && micState.customHighFreq && high > low * 1.15) };
+      }
+
+      function updateRangeCalUI() {
+        const { low, high, isCustom } = getEffectiveRangeFreqs();
+        lowRangeInfo.textContent = micState.customLowFreq
+          ? `Beállítva: ${micState.customLowFreq.toFixed(1)} Hz`
+          : `Alap: C3 (${low.toFixed(1)} Hz)`;
+        highRangeInfo.textContent = micState.customHighFreq
+          ? `Beállítva: ${micState.customHighFreq.toFixed(1)} Hz`
+          : `Alap: C6 (${high.toFixed(1)} Hz)`;
+
+        lowSlotBox.classList.toggle('armed', micState.rangeCaptureTarget === 'low');
+        highSlotBox.classList.toggle('armed', micState.rangeCaptureTarget === 'high');
+        lowSlotBox.classList.toggle('done', Boolean(micState.customLowFreq) && micState.rangeCaptureTarget !== 'low');
+        highSlotBox.classList.toggle('done', Boolean(micState.customHighFreq) && micState.rangeCaptureTarget !== 'high');
+
+        if (isCustom) {
+          visibleRangeDisplay.textContent = `Egyéni: ${low.toFixed(0)}–${high.toFixed(0)} Hz (37)`;
+        }
+      }
+
+      function freqToNoteInfo(freq) {
+        const correctedFreq = freq * Math.pow(2, -micState.centsOffset / 1200);
+        const { low, high, isCustom } = getEffectiveRangeFreqs();
+        if (isCustom) {
+          const minMidi = 48; // C3
+          const maxMidi = 84; // C6
+          const ratio = Math.log2(correctedFreq / low) / Math.log2(high / low);
+          const midiFloat = minMidi + ratio * (maxMidi - minMidi);
+          const midi = Math.max(minMidi, Math.min(maxMidi, Math.round(midiFloat)));
+          const cents = Math.round((midiFloat - midi) * 100);
+          const noteName = NOTE_NAMES[((midi % 12) + 12) % 12];
+          const octave = Math.floor(midi / 12) - 1;
+          return { midi, noteId: `${noteName}${octave}`, cents };
+        }
+        const midiFloat = 69 + 12 * Math.log2(correctedFreq / 440);
+        const midi = Math.round(midiFloat);
+        const cents = Math.round((midiFloat - midi) * 100);
+        const noteName = NOTE_NAMES[((midi % 12) + 12) % 12];
+        const octave = Math.floor(midi / 12) - 1;
+        return { midi, noteId: `${noteName}${octave}`, cents };
+      }
+
+      function highlightMicKey(noteId, midi, isDown) {
+        if (micState.playSynthOnMic) {
+          if (isDown) pressNote(noteId, midi, false);
+          else releaseNote(noteId, false);
+          return;
+        }
+        const el = pianoKeysEl.querySelector(`[data-note="${noteId}"]`);
+        if (isDown) {
+          if (el) {
+            el.classList.add('active');
+            scrollKeyIntoViewIfNeeded(el);
+          }
+          activeNotesDisplay.textContent = `Hang: ${noteId}`;
+          if (reflexState.active && reflexState.targetNoteId) {
+            handleReflexPress(noteId);
+          }
+        } else {
+          if (el) el.classList.remove('active');
+          if (reflexState.active && noteId) handleReflexRelease(noteId);
+          updateActiveDisplay();
+        }
+      }
+
+      function handleCalSample(freq, rms) {
+        if (micState.calWaitRelease) return;
+        // Accept C4 range including custom 349 Hz reference (190..430 Hz)
+        if (freq < 190 || freq > 430) {
+          calInstruction.textContent = `Ez nem Közép C-nek hangzott (${freq.toFixed(0)} Hz). Üsd le a C4-et!`;
+          return;
+        }
+        micState.calSamples.push(freq);
+        micState.calRmsSamples.push(rms);
+        micState.calWaitRelease = true;
+        updateCalStepsUI();
+
+        if (micState.calSamples.length >= 3) {
+          const avgFreq = micState.calSamples.reduce((a, b) => a + b, 0) / micState.calSamples.length;
+          const avgRms = micState.calRmsSamples.reduce((a, b) => a + b, 0) / micState.calRmsSamples.length;
+          // User-requested C4 reference: 349.0 Hz (F4-shifted instrument/mic calibration)
+          const refC4 = 349.0;
+          micState.centsOffset = Math.round(1200 * Math.log2(avgFreq / refC4));
+          micState.gateRms = Math.min(0.35, Math.max(0.03, Number((avgRms * 0.42).toFixed(2))));
+          micGateSlider.value = Math.round(micState.gateRms * 100);
+          micState.calibrating = false;
+          micState.calWaitRelease = false;
+          saveMicCal();
+          updateMicGateUI();
+          updateRangeCalUI();
+          syncMicCalBadge();
+          micStatusText.textContent = `Kalibráció kész! C4 ref: 349.0 Hz, átlag: ${avgFreq.toFixed(1)} Hz (${micState.centsOffset >= 0 ? '+' : ''}${micState.centsOffset} cent), zajküszöb: ${micState.gateRms.toFixed(2)}.`;
+          setTimeout(() => { calBox.classList.remove('open'); }, 1200);
+        }
+      }
+
+      function micLoop() {
+        if (!micState.on || !micState.analyser || !audioCtx) return;
+        micState.analyser.getFloatTimeDomainData(micState.buf);
+        let rawRms = 0;
+        for (let i = 0; i < micState.buf.length; i++) rawRms += micState.buf[i] * micState.buf[i];
+        rawRms = Math.sqrt(rawRms / micState.buf.length);
+
+        if (micState.autoGate && !micState.calibrating) {
+          // Track ambient noise floor slowly and adapt threshold to volume/room level
+          const targetFloor = Math.min(rawRms, micState.noiseFloorRms * 1.15 + 0.005);
+          micState.noiseFloorRms = micState.noiseFloorRms * 0.96 + targetFloor * 0.04;
+          const adaptiveGate = Math.min(0.35, Math.max(0.02, micState.noiseFloorRms * 2.4 + 0.015));
+          micState.gateRms = Number(adaptiveGate.toFixed(2));
+          micGateSlider.value = Math.round(micState.gateRms * 100);
+          micGateVal.textContent = micState.gateRms.toFixed(2);
+          micMeterGate.style.left = `${Math.min(100, (micState.gateRms / 0.45) * 100)}%`;
+        }
+
+        const { freq, rms } = detectPitch(micState.buf, audioCtx.sampleRate);
+
+        micMeterFill.style.width = `${Math.min(100, (rms / 0.45) * 100)}%`;
+
+        if (freq > 0) {
+          micState.silenceFrames = 0;
+          const info = freqToNoteInfo(freq);
+          micDetectedNote.textContent = info.noteId;
+          micFreqDisplay.textContent = `${freq.toFixed(1)} Hz`;
+          micCentsDisplay.textContent = `${info.cents >= 0 ? '+' : ''}${info.cents} cent`;
+
+          if (micState.stableNote === info.noteId) {
+            micState.stableCount++;
+          } else {
+            micState.stableNote = info.noteId;
+            micState.stableCount = 1;
+          }
+
+          if (micState.stableCount === 3) {
+            if (micState.rangeCaptureTarget) {
+              if (micState.rangeCaptureTarget === 'low') {
+                micState.customLowFreq = Number(freq.toFixed(1));
+                rangeCalStatus.textContent = `Legmélyebb hang rögzítve: ${micState.customLowFreq.toFixed(1)} Hz.`;
+              } else if (micState.rangeCaptureTarget === 'high') {
+                micState.customHighFreq = Number(freq.toFixed(1));
+                rangeCalStatus.textContent = `Legmagasabb hang rögzítve: ${micState.customHighFreq.toFixed(1)} Hz.`;
+              }
+              micState.rangeCaptureTarget = null;
+              saveMicCal();
+              updateRangeCalUI();
+            } else if (micState.calibrating) {
+              handleCalSample(freq, rms);
+            } else if (micState.lastActiveNote !== info.noteId) {
+              if (micState.lastActiveNote) {
+                highlightMicKey(micState.lastActiveNote, null, false);
+              }
+              micState.lastActiveNote = info.noteId;
+              highlightMicKey(info.noteId, info.midi, true);
+            } else if (reflexState.active && reflexState.targetNoteId === info.noteId && !reflexState.holdingTarget && !reflexState.nextTimer) {
+              handleReflexPress(info.noteId);
+            }
+          }
+        } else {
+          micState.silenceFrames++;
+          if (micState.silenceFrames > 8) {
+            micState.stableNote = null;
+            micState.stableCount = 0;
+            micState.calWaitRelease = false;
+            if (micState.lastActiveNote) {
+              highlightMicKey(micState.lastActiveNote, null, false);
+              micState.lastActiveNote = null;
+            }
+          }
+        }
+
+        micState.rafId = requestAnimationFrame(micLoop);
+      }
+
+      function renderPermissionGuide(reason, errName) {
+        const proto = window.location.protocol;
+        const isFile = proto === 'file:';
+        const isSecure = window.isSecureContext || proto === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        const isAndroid = /Android/i.test(navigator.userAgent || '');
+
+        permOriginBadge.textContent = isFile ? 'file:// (helyi fájl)' : (window.location.origin || proto);
+        permCopyMsg.textContent = '';
+
+        const steps = [];
+        if (!isSecure || isFile) {
+          permGuideTitle.textContent = 'Helyi fájl (file://) miatt blokkolva';
+          steps.push('A böngészők file:// címről gyakran nem engedik a mikrofont.');
+          steps.push('Indíts helyi szervert (pl. python -m http.server 8000), és nyisd meg http://localhost:8000/ címen, vagy töltsd fel HTTPS-re.');
+        } else if (reason === 'denied') {
+          permGuideTitle.textContent = `Mikrofon letiltva (${errName})`;
+          steps.push('A címsor bal oldalán (vagy a menüben) nyisd meg a Webhelybeállítások / Engedélyek részt, és állítsd a Mikrofont Engedélyezve értékre.');
+          if (isAndroid) {
+            steps.push('Androidon: Beállítások → Alkalmazások → [böngésző] → Engedélyek → Mikrofon → Engedélyezve.');
+          } else {
+            steps.push('Asztalin ellenőrizd a rendszer adatvédelmi beállításaiban is, hogy a böngésző használhatja-e a mikrofont.');
+          }
+        } else {
+          permGuideTitle.textContent = `Mikrofon nem érhető el (${errName})`;
+          steps.push('Ellenőrizd, hogy csatlakoztatva van-e mikrofon, és nem foglalja-e le másik alkalmazás.');
+          steps.push('Próbáld meg az Újrapróbálás gombot vagy az oldal újratöltését.');
+        }
+
+        permGuideSteps.innerHTML = steps.map(s => `<li>${s}</li>`).join('');
+        permGuide.classList.add('open');
+      }
+
+      async function queryMicPermissionState() {
+        if (!navigator.permissions || !navigator.permissions.query) return null;
+        try {
+          const status = await navigator.permissions.query({ name: 'microphone' });
+          return status.state;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      async function startMic() {
+        micBody.classList.add('open');
+        permCopyMsg.textContent = '';
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          micPowerBtn.classList.remove('active', 'mic-denied');
+          micPowerBtn.classList.add('mic-denied');
+          micPowerBtn.innerHTML = `<span class="dot" id="micDot"></span>Mikrofon: HIBA`;
+          micStatusText.textContent = 'A böngésző itt nem engedi a mikrofont (nem biztonságos/helyi környezet). Nyisd meg https:// vagy localhost címről!';
+          renderPermissionGuide('insecure', 'Unavailable');
+          return;
+        }
+        try {
+          ensureAudio();
+          micPowerBtn.disabled = true;
+          micPowerBtn.classList.remove('mic-denied');
+          micPowerBtn.innerHTML = `<span class="dot" id="micDot"></span>Kapcsolódás…`;
+          micStatusText.textContent = 'Mikrofon engedély kérése… Kattints az „Engedélyezés / Allow” gombra a böngésző ablakában!';
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false
+            }
+          });
+          micState.stream = stream;
+          micState.source = audioCtx.createMediaStreamSource(stream);
+          micState.analyser = audioCtx.createAnalyser();
+          micState.analyser.fftSize = 2048;
+          micState.buf = new Float32Array(micState.analyser.fftSize);
+          micState.source.connect(micState.analyser);
+
+          micState.on = true;
+          micPowerBtn.disabled = false;
+          micPowerBtn.classList.remove('mic-denied');
+          micPowerBtn.classList.add('active');
+          micPowerBtn.innerHTML = `<span class="dot on" id="micDot"></span>Mikrofon: BE`;
+          permGuide.classList.remove('open');
+          micStatusText.textContent = 'Mikrofon aktív — figyelem a valódi zongorát.';
+          micLoop();
+        } catch (err) {
+          micPowerBtn.disabled = false;
+          micPowerBtn.classList.remove('active');
+          const errName = err && err.name ? err.name : 'Ismeretlen hiba';
+          if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+            micPowerBtn.classList.add('mic-denied');
+            micPowerBtn.innerHTML = `<span class="dot" id="micDot"></span>Mikrofon: Letiltva`;
+            const permState = await queryMicPermissionState();
+            const extra = permState === 'denied' ? ' (böngészőben tartósan letiltva)' : '';
+            micStatusText.textContent = `Mikrofon letiltva (${errName}${extra}). Kövesd az alábbi lépéseket, majd próbáld újra.`;
+            renderPermissionGuide('denied', errName);
+          } else {
+            micPowerBtn.classList.add('mic-denied');
+            micPowerBtn.innerHTML = `<span class="dot" id="micDot"></span>Mikrofon: HIBA`;
+            micStatusText.textContent = `Nem sikerült elérni a mikrofont (${errName}). Ellenőrizd a mikrofont és a címet (https:// vagy localhost).`;
+            renderPermissionGuide('error', errName);
+          }
+        }
+      }
+
+      function stopMic() {
+        micState.on = false;
+        micState.calibrating = false;
+        if (micState.rafId) cancelAnimationFrame(micState.rafId);
+        micState.rafId = null;
+        if (micState.lastActiveNote) {
+          highlightMicKey(micState.lastActiveNote, null, false);
+          micState.lastActiveNote = null;
+        }
+        if (micState.stream) {
+          micState.stream.getTracks().forEach(t => t.stop());
+          micState.stream = null;
+        }
+        micState.source = null;
+        micState.analyser = null;
+        micPowerBtn.classList.remove('active');
+        micPowerBtn.innerHTML = `<span class="dot" id="micDot"></span>Mikrofon: KI`;
+        micDetectedNote.textContent = '—';
+        micFreqDisplay.textContent = '— Hz';
+        micCentsDisplay.textContent = '— cent';
+        micMeterFill.style.width = '0%';
+      }
+
+      toggleMicBtn.addEventListener('click', () => {
+        micBody.classList.toggle('open');
+      });
+
+      micPowerBtn.addEventListener('click', () => {
+        if (micState.on) stopMic();
+        else startMic();
+      });
+
+      micSoundBtn.addEventListener('click', () => {
+        micState.playSynthOnMic = !micState.playSynthOnMic;
+        micSoundBtn.classList.toggle('active', micState.playSynthOnMic);
+        micSoundBtn.textContent = `Saját hang: ${micState.playSynthOnMic ? 'BE' : 'KI'}`;
+      });
+
+      micGateModeBtn.addEventListener('click', () => {
+        micState.autoGate = !micState.autoGate;
+        updateMicGateUI();
+        saveMicCal();
+      });
+
+      micGateSlider.addEventListener('input', (e) => {
+        micState.autoGate = false;
+        micState.gateRms = parseInt(e.target.value, 10) / 100;
+        updateMicGateUI();
+        saveMicCal();
+      });
+
+      micCalBtn.addEventListener('click', async () => {
+        micBody.classList.add('open');
+        if (!micState.on) await startMic();
+        if (!micState.on) return;
+        micState.calibrating = true;
+        micState.calSamples = [];
+        micState.calRmsSamples = [];
+        micState.calWaitRelease = false;
+        calBox.classList.add('open');
+        updateCalStepsUI();
+      });
+
+      function syncMicCalBadge() {
+        const parts = [];
+        if (micState.centsOffset !== 0) {
+          const semi = (micState.centsOffset / 100);
+          const semiStr = Number.isInteger(semi) ? `${semi >= 0 ? '+' : ''}${semi} fh` : `${micState.centsOffset >= 0 ? '+' : ''}${micState.centsOffset} cent`;
+          parts.push(semiStr);
+        }
+        if (micState.customLowFreq || micState.customHighFreq) {
+          parts.push('egyéni tartomány');
+        }
+        micCalBadge.textContent = parts.length ? `Kalibrálva (${parts.join(', ')})` : 'Nincs kalibrálva';
+        resetAllCalBtn.textContent = `Eltolás: ${micState.centsOffset >= 0 ? '+' : ''}${Math.round(micState.centsOffset / 100)} fh`;
+      }
+
+      function resetAllCalibration() {
+        micState.centsOffset = 0;
+        micState.customLowFreq = null;
+        micState.customHighFreq = null;
+        micState.rangeCaptureTarget = null;
+        micState.gateRms = 0.08;
+        micGateSlider.value = 8;
+        updateMicGateUI();
+        updateRangeCalUI();
+        saveMicCal();
+        syncMicCalBadge();
+        visibleRangeDisplay.textContent = 'Látható: C3–C6 (37)';
+        micStatusText.textContent = 'Minden eltolás és kalibráció törölve (0 félhang, alap C3–C6).';
+      }
+
+      calResetBtn.addEventListener('click', resetAllCalibration);
+      resetAllCalBtn.addEventListener('click', resetAllCalibration);
+
+      fixCtoFBtn.addEventListener('click', () => {
+        micState.centsOffset -= 500;
+        if (micState.centsOffset < -1200) micState.centsOffset = 0;
+        updateMicGateUI();
+        saveMicCal();
+        syncMicCalBadge();
+        micStatusText.textContent = `Skála eltolva: ${micState.centsOffset / 100} félhang (${micState.centsOffset} cent).`;
+      });
+
+      permRetryBtn.addEventListener('click', () => {
+        startMic();
+      });
+
+      permCopyUrlBtn.addEventListener('click', async () => {
+        const text = window.location.href || '';
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+          }
+          permCopyMsg.textContent = 'Cím vágólapra másolva.';
+        } catch (_) {
+          permCopyMsg.textContent = 'Másold ki kézzel a címsorból.';
+        }
+      });
+
+      permReloadBtn.addEventListener('click', () => {
+        window.location.reload();
+      });
+
+
+      rangeCalToggleBtn.addEventListener('click', () => {
+        micBody.classList.add('open');
+        rangeCalBox.classList.toggle('open');
+        updateRangeCalUI();
+      });
+
+      captureLowBtn.addEventListener('click', async () => {
+        micBody.classList.add('open');
+        rangeCalBox.classList.add('open');
+        micState.rangeCaptureTarget = 'low';
+        rangeCalStatus.textContent = 'Figyelem: szólaltasd meg a legmélyebb hangot a mikrofonba, vagy nyomj le egy billentyűt!';
+        updateRangeCalUI();
+        if (!micState.on) await startMic();
+      });
+
+      captureHighBtn.addEventListener('click', async () => {
+        micBody.classList.add('open');
+        rangeCalBox.classList.add('open');
+        micState.rangeCaptureTarget = 'high';
+        rangeCalStatus.textContent = 'Figyelem: szólaltasd meg a legmagasabb hangot a mikrofonba, vagy nyomj le egy billentyűt!';
+        updateRangeCalUI();
+        if (!micState.on) await startMic();
+      });
+
+      rangeClearBtn.addEventListener('click', () => {
+        micState.customLowFreq = null;
+        micState.customHighFreq = null;
+        micState.rangeCaptureTarget = null;
+        saveMicCal();
+        updateRangeCalUI();
+        rangeCalStatus.textContent = 'Visszaállítva az alapértelmezett C3–C6 tartományra.';
+      });
+
+      rangeCloseBtn.addEventListener('click', () => {
+        micState.rangeCaptureTarget = null;
+        rangeCalBox.classList.remove('open');
+        updateRangeCalUI();
+      });
+
+      calCancelBtn.addEventListener('click', () => {
+        micState.calibrating = false;
+        calBox.classList.remove('open');
+      });
+
+
+      // --- Fülképző kvíz ---
+      const toggleEarBtn = document.getElementById('toggleEarBtn');
+      const earBody = document.getElementById('earBody');
+      const earModeSelect = document.getElementById('earModeSelect');
+      const earNewBtn = document.getElementById('earNewBtn');
+      const earReplayBtn = document.getElementById('earReplayBtn');
+      const earHintBtn = document.getElementById('earHintBtn');
+      const earPrompt = document.getElementById('earPrompt');
+      const earOptions = document.getElementById('earOptions');
+      const earFeedback = document.getElementById('earFeedback');
+      const earScoreEl = document.getElementById('earScore');
+      const earStreakEl = document.getElementById('earStreak');
+      const earErrorsEl = document.getElementById('earErrors');
+
+      const INTERVAL_DEFS = [
+        { name: 'Kis terc', semitones: 3 },
+        { name: 'Nagy terc', semitones: 4 },
+        { name: 'Tiszta kvint', semitones: 7 },
+        { name: 'Oktáv', semitones: 12 }
+      ];
+      const CHORD_DEFS = [
+        { name: 'Dúr', offsets: [0, 4, 7] },
+        { name: 'Moll', offsets: [0, 3, 7] }
+      ];
+      const EAR_POOL = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'];
+
+      const earState = {
+        active: false,
+        showHint: false,
+        current: null,
+        score: 0,
+        streak: 0,
+        errors: 0,
+        timers: []
+      };
+
+      function clearEarTimers() {
+        earState.timers.forEach(t => clearTimeout(t));
+        earState.timers = [];
+      }
+
+      function playEarQuestion(q) {
+        if (!q) return;
+        ensureAudio();
+        clearEarTimers();
+        pianoKeysEl.querySelectorAll('.reflex-hint').forEach(el => el.classList.remove('reflex-hint'));
+        if (earState.showHint) {
+          q.midis.forEach(m => {
+            const oct = Math.floor(m / 12) - 1;
+            const n = NOTE_NAMES[((m % 12) + 12) % 12];
+            const el = pianoKeysEl.querySelector(`[data-note="${n}${oct}"]`);
+            if (el) el.classList.add('reflex-hint');
+          });
+        }
+        if (q.mode === 'interval') {
+          q.midis.forEach((m, i) => {
+            const id = `ear_${i}_${m}`;
+            const t1 = setTimeout(() => playTone(id, m), i * 380);
+            const t2 = setTimeout(() => stopTone(id, false), i * 380 + 320);
+            earState.timers.push(t1, t2);
+          });
+        } else {
+          q.midis.forEach((m, i) => {
+            const id = `ear_c_${i}_${m}`;
+            playTone(id, m);
+            const t = setTimeout(() => stopTone(id, false), 650);
+            earState.timers.push(t);
+          });
+        }
+      }
+
+      function renderEarOptions(options, correctLabel) {
+        earOptions.innerHTML = '';
+        options.forEach(opt => {
+          const btn = document.createElement('button');
+          btn.textContent = opt;
+          btn.addEventListener('click', () => {
+            if (!earState.current) return;
+            if (opt === correctLabel) {
+              earState.score += 1;
+              earState.streak += 1;
+              btn.classList.add('ok');
+              earFeedback.textContent = `Helyes! (${correctLabel})`;
+              earState.current = null;
+            } else {
+              earState.errors += 1;
+              earState.streak = 0;
+              btn.classList.add('mic-denied');
+              earFeedback.textContent = `Nem egészen (${opt} ≠ ${correctLabel}) — próbáld újra vagy kérj új feladványt.`;
+            }
+            earScoreEl.textContent = earState.score;
+            earStreakEl.textContent = earState.streak;
+            earErrorsEl.textContent = earState.errors;
+          });
+          earOptions.appendChild(btn);
+        });
+      }
+
+      function generateEarQuestion() {
+        const mode = earModeSelect.value;
+        const rootNote = EAR_POOL[Math.floor(Math.random() * EAR_POOL.length)];
+        const rootMidi = noteToMidi(rootNote);
+        if (mode === 'note') {
+          const choices = [rootNote];
+          while (choices.length < 4) {
+            const cand = EAR_POOL[Math.floor(Math.random() * EAR_POOL.length)];
+            if (!choices.includes(cand)) choices.push(cand);
+          }
+          choices.sort();
+          earState.current = { mode, midis: [rootMidi], answer: rootNote };
+          earPrompt.textContent = 'Melyik hangot hallod?';
+          renderEarOptions(choices, rootNote);
+        } else if (mode === 'interval') {
+          const def = INTERVAL_DEFS[Math.floor(Math.random() * INTERVAL_DEFS.length)];
+          earState.current = { mode, midis: [rootMidi, rootMidi + def.semitones], answer: def.name };
+          earPrompt.textContent = `Milyen hangköz szól? (alaphang: ${rootNote})`;
+          renderEarOptions(INTERVAL_DEFS.map(d => d.name), def.name);
+        } else {
+          const def = CHORD_DEFS[Math.floor(Math.random() * CHORD_DEFS.length)];
+          earState.current = { mode, midis: def.offsets.map(o => rootMidi + o), answer: def.name };
+          earPrompt.textContent = `Dúr vagy moll hármashangzat? (alaphang: ${rootNote})`;
+          renderEarOptions(CHORD_DEFS.map(d => d.name), def.name);
+        }
+        playEarQuestion(earState.current);
+      }
+
+      toggleEarBtn.addEventListener('click', () => {
+        const open = earBody.classList.toggle('open');
+        toggleEarBtn.textContent = open ? '🎧 Fülképző kvíz bezárása' : '🎧 Fülképző kvíz megnyitása';
+      });
+      earNewBtn.addEventListener('click', () => {
+        earBody.classList.add('open');
+        toggleEarBtn.textContent = '🎧 Fülképző kvíz bezárása';
+        generateEarQuestion();
+      });
+      earReplayBtn.addEventListener('click', () => {
+        if (earState.current) playEarQuestion(earState.current);
+      });
+      earHintBtn.addEventListener('click', () => {
+        earState.showHint = !earState.showHint;
+        earHintBtn.classList.toggle('active', earState.showHint);
+        earHintBtn.textContent = `Segítség: ${earState.showHint ? 'BE' : 'KI'}`;
+        if (earState.current) playEarQuestion(earState.current);
+      });
+
+      // --- Kétkezes gyakorlás ---
+      const toggleTwoHandBtn = document.getElementById('toggleTwoHandBtn');
+      const twoHandBody = document.getElementById('twoHandBody');
+      const twoHandPresetSelect = document.getElementById('twoHandPresetSelect');
+      const twoHandPlayBtn = document.getElementById('twoHandPlayBtn');
+      const twoHandStepBtn = document.getElementById('twoHandStepBtn');
+      const twoHandStopBtn = document.getElementById('twoHandStopBtn');
+      const twoHandHintBtn = document.getElementById('twoHandHintBtn');
+      const lhCurrentDisplay = document.getElementById('lhCurrentDisplay');
+      const rhCurrentDisplay = document.getElementById('rhCurrentDisplay');
+      const lhSequenceDisplay = document.getElementById('lhSequenceDisplay');
+      const rhSequenceDisplay = document.getElementById('rhSequenceDisplay');
+      const twoHandStatus = document.getElementById('twoHandStatus');
+
+      const TWO_HAND_PRESETS = {
+        c_major_arp: [
+          { lh: ['C3'], rh: ['C4'] },
+          { lh: ['G3'], rh: ['E4'] },
+          { lh: ['C3'], rh: ['G4'] },
+          { lh: ['G3'], rh: ['C5'] },
+          { lh: ['C3'], rh: ['E5'] },
+          { lh: ['G3'], rh: ['C5'] }
+        ],
+        a_minor_chords: [
+          { lh: ['A3'], rh: ['A4', 'C5', 'E5'] },
+          { lh: ['E3'], rh: ['A4', 'C5', 'E5'] },
+          { lh: ['A3'], rh: ['A4', 'C5', 'E5'] },
+          { lh: ['E3'], rh: ['G#4', 'B4', 'E5'] }
+        ],
+        f_g_c_cadence: [
+          { lh: ['C3'], rh: ['C4', 'E4', 'G4'] },
+          { lh: ['F3'], rh: ['F4', 'A4', 'C5'] },
+          { lh: ['G3'], rh: ['G4', 'B4', 'D5'] },
+          { lh: ['C3'], rh: ['C4', 'E4', 'G4'] }
+        ],
+        boci_lh: [
+          { lh: ['C3'], rh: ['C4'] },
+          { lh: ['C3'], rh: ['E4'] },
+          { lh: ['G3'], rh: ['C4'] },
+          { lh: ['G3'], rh: ['E4'] },
+          { lh: ['C3'], rh: ['G4'] }
+        ]
+      };
+
+      const twoHandState = {
+        playing: false,
+        stepIdx: 0,
+        timer: null,
+        showHint: true,
+        activeLh: [],
+        activeRh: []
+      };
+
+      function clearTwoHandHints() {
+        pianoKeysEl.querySelectorAll('.lh-hint, .rh-hint').forEach(el => {
+          el.classList.remove('lh-hint', 'rh-hint');
+        });
+      }
+
+      function applyTwoHandHints(step) {
+        clearTwoHandHints();
+        if (!twoHandState.showHint || !step) return;
+        step.lh.forEach(n => {
+          const el = pianoKeysEl.querySelector(`[data-note="${n}"]`);
+          if (el) el.classList.add('lh-hint');
+        });
+        step.rh.forEach(n => {
+          const el = pianoKeysEl.querySelector(`[data-note="${n}"]`);
+          if (el) el.classList.add('rh-hint');
+        });
+      }
+
+      function releaseTwoHandNotes() {
+        twoHandState.activeLh.forEach(n => releaseNote(n, true));
+        twoHandState.activeRh.forEach(n => releaseNote(n, true));
+        twoHandState.activeLh = [];
+        twoHandState.activeRh = [];
+      }
+
+      function renderTwoHandPreset() {
+        const seq = TWO_HAND_PRESETS[twoHandPresetSelect.value] || TWO_HAND_PRESETS.c_major_arp;
+        lhSequenceDisplay.textContent = seq.map(s => s.lh.join('+')).join(' → ');
+        rhSequenceDisplay.textContent = seq.map(s => s.rh.join('+')).join(' → ');
+      }
+
+      function playTwoHandStep(idx) {
+        const seq = TWO_HAND_PRESETS[twoHandPresetSelect.value] || TWO_HAND_PRESETS.c_major_arp;
+        const step = seq[idx % seq.length];
+        releaseTwoHandNotes();
+        ensureAudio();
+
+        step.lh.forEach(n => {
+          const m = noteToMidi(n);
+          if (m !== null) { pressNote(n, m, true); twoHandState.activeLh.push(n); }
+        });
+        step.rh.forEach(n => {
+          const m = noteToMidi(n);
+          if (m !== null) { pressNote(n, m, true); twoHandState.activeRh.push(n); }
+        });
+
+        lhCurrentDisplay.textContent = step.lh.join(' + ');
+        rhCurrentDisplay.textContent = step.rh.join(' + ');
+        applyTwoHandHints(step);
+        twoHandStatus.textContent = `Lépés ${(idx % seq.length) + 1} / ${seq.length}`;
+      }
+
+      function stopTwoHand() {
+        twoHandState.playing = false;
+        if (twoHandState.timer) {
+          clearTimeout(twoHandState.timer);
+          twoHandState.timer = null;
+        }
+        releaseTwoHandNotes();
+        clearTwoHandHints();
+      }
+
+      toggleTwoHandBtn.addEventListener('click', () => {
+        const open = twoHandBody.classList.toggle('open');
+        toggleTwoHandBtn.textContent = open ? '🙌 Kétkezes gyakorlás bezárása' : '🙌 Kétkezes gyakorlás megnyitása';
+        renderTwoHandPreset();
+      });
+      twoHandPresetSelect.addEventListener('change', () => {
+        twoHandState.stepIdx = 0;
+        renderTwoHandPreset();
+      });
+      twoHandStepBtn.addEventListener('click', () => {
+        stopTwoHand();
+        twoHandBody.classList.add('open');
+        toggleTwoHandBtn.textContent = '🙌 Kétkezes gyakorlás bezárása';
+        playTwoHandStep(twoHandState.stepIdx);
+        twoHandState.stepIdx += 1;
+      });
+      twoHandPlayBtn.addEventListener('click', () => {
+        stopTwoHand();
+        twoHandBody.classList.add('open');
+        toggleTwoHandBtn.textContent = '🙌 Kétkezes gyakorlás bezárása';
+        twoHandState.playing = true;
+        const beatMs = Math.max(260, Math.round(60000 / Math.max(40, state.bpm || 100)));
+        const tick = () => {
+          if (!twoHandState.playing) return;
+          playTwoHandStep(twoHandState.stepIdx);
+          twoHandState.stepIdx += 1;
+          twoHandState.timer = setTimeout(() => {
+            releaseTwoHandNotes();
+            twoHandState.timer = setTimeout(tick, Math.max(80, beatMs * 0.2));
+          }, Math.max(180, beatMs * 0.8));
+        };
+        tick();
+      });
+      twoHandStopBtn.addEventListener('click', stopTwoHand);
+      twoHandHintBtn.addEventListener('click', () => {
+        twoHandState.showHint = !twoHandState.showHint;
+        twoHandHintBtn.classList.toggle('active', twoHandState.showHint);
+        twoHandHintBtn.textContent = `Segítség: ${twoHandState.showHint ? 'BE' : 'KI'}`;
+        if (!twoHandState.showHint) clearTwoHandHints();
+      });
+
+      window.addEventListener('load', () => {
+        renderPiano();
+        renderBeatDots();
+        loadSongs();
+        renderSongSelect();
+        renderSheetDisplay();
+        jumpToOctave(3, false);
+        syncMinimapFromScroll();
+        updateReflexStats();
+        updateMicGateUI();
+        renderReflexRibbon();
+        renderTwoHandPreset();
+        micBody.classList.add('open');
+      });
+    })();
+  </script>
+</body>
+</html>
