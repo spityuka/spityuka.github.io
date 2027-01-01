@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>37 billentyűs HTML Zongora (C3–C6) — v30</title>
+  <title>PIANO V1Beta — 37 billentyűs HTML Zongora</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -936,6 +936,63 @@
       color: #bae6fd;
     }
 
+
+    .mic-quick-btn {
+      background: rgba(34, 197, 94, 0.16);
+      border: 1px solid rgba(34, 197, 94, 0.7);
+      color: #dcfce7;
+      padding: 6px 12px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.15);
+    }
+    .mic-quick-btn.active {
+      background: var(--ok);
+      border-color: #86efac;
+      color: #052e16;
+    }
+    .mic-quick-btn.mic-denied {
+      background: rgba(239, 68, 68, 0.25);
+      border-color: var(--danger);
+      color: #fecaca;
+    }
+    .mic-reminder-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: linear-gradient(90deg, rgba(34, 197, 94, 0.14), rgba(56, 189, 248, 0.12));
+      border: 1px solid rgba(34, 197, 94, 0.55);
+      border-radius: 10px;
+      padding: 7px 11px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .mic-reminder-banner.is-on {
+      background: rgba(34, 197, 94, 0.12);
+      border-color: rgba(34, 197, 94, 0.35);
+    }
+
+
+    .beta-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid rgba(245, 158, 11, 0.75);
+      color: #fde68a;
+    }
+
     .hint {
       font-size: 11px;
       color: var(--muted);
@@ -1074,8 +1131,13 @@
   <div class="app">
     <div class="card">
       <div class="header-top">
-        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v30</span></div>
-        <div class="active-notes" id="activeNotesDisplay">Hang: —</div>
+        <div class="title">🎹 PIANO <span class="beta-badge">V1Beta</span> <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6</span></div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button id="headerMicBtn" class="mic-quick-btn" type="button" title="Mikrofon be- és kikapcsolása frissítés után is gyorsan">
+            <span class="dot" id="headerMicDot"></span>Mikrofon bekapcs
+          </button>
+          <div class="active-notes" id="activeNotesDisplay">Hang: —</div>
+        </div>
       </div>
 
       <div class="controls-row">
@@ -1171,6 +1233,10 @@
         <span id="micCalBadge" style="font-size:11px;color:var(--muted);">Nincs kalibrálva</span>
       </div>
       <div class="mic-body" id="micBody">
+        <div class="mic-reminder-banner" id="micReminderBanner">
+          <span id="micReminderText">⚠️ A mikrofon jelenleg <b>KI</b> van kapcsolva (oldalfrissítés után mindig alaphelyzetbe áll).</span>
+          <button id="bannerMicBtn" class="ok" type="button">🎤 Mikrofon bekapcsolása most</button>
+        </div>
         <div class="mic-panel">
           <div class="mic-readout">
             <div class="mic-note-box" id="micDetectedNote">—</div>
@@ -1545,6 +1611,37 @@
       const toggleMicBtn = document.getElementById('toggleMicBtn');
       const micBody = document.getElementById('micBody');
       const micPowerBtn = document.getElementById('micPowerBtn');
+      const headerMicBtn = document.getElementById('headerMicBtn');
+      const bannerMicBtn = document.getElementById('bannerMicBtn');
+      const micReminderBanner = document.getElementById('micReminderBanner');
+      const micReminderText = document.getElementById('micReminderText');
+
+      function syncMicButtons(mode = 'off') {
+        const dotClass = mode === 'on' ? 'dot on' : 'dot';
+        const label = mode === 'on' ? 'Mikrofon: BE' : (mode === 'connecting' ? 'Kapcsolódás…' : (mode === 'denied' ? 'Mikrofon: Letiltva' : 'Mikrofon bekapcs'));
+        if (micPowerBtn) {
+          micPowerBtn.classList.toggle('active', mode === 'on');
+          micPowerBtn.classList.toggle('mic-denied', mode === 'denied');
+          micPowerBtn.disabled = mode === 'connecting';
+          micPowerBtn.innerHTML = `<span class="${dotClass}" id="micDot"></span>${mode === 'on' ? 'Mikrofon: BE' : (mode === 'connecting' ? 'Kapcsolódás…' : (mode === 'denied' ? 'Mikrofon: Letiltva' : 'Mikrofon: KI'))}`;
+        }
+        if (headerMicBtn) {
+          headerMicBtn.classList.toggle('active', mode === 'on');
+          headerMicBtn.classList.toggle('mic-denied', mode === 'denied');
+          headerMicBtn.disabled = mode === 'connecting';
+          headerMicBtn.innerHTML = `<span class="${dotClass}" id="headerMicDot"></span>${label}`;
+        }
+        if (bannerMicBtn) {
+          bannerMicBtn.textContent = mode === 'on' ? '🎤 Mikrofon kikapcsolása' : '🎤 Mikrofon bekapcsolása most';
+          bannerMicBtn.classList.toggle('ok', mode !== 'on');
+        }
+        if (micReminderBanner && micReminderText) {
+          micReminderBanner.classList.toggle('is-on', mode === 'on');
+          micReminderText.innerHTML = mode === 'on'
+            ? '✅ A mikrofon <b>BE</b> van kapcsolva.'
+            : '⚠️ A mikrofon jelenleg <b>KI</b> van kapcsolva (oldalfrissítés után mindig alaphelyzetbe áll).';
+        }
+      }
       const micDot = document.getElementById('micDot');
       const micCalBtn = document.getElementById('micCalBtn');
       const micSoundBtn = document.getElementById('micSoundBtn');
@@ -3829,18 +3926,14 @@
         permCopyMsg.textContent = '';
 
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          micPowerBtn.classList.remove('active', 'mic-denied');
-          micPowerBtn.classList.add('mic-denied');
-          micPowerBtn.innerHTML = `<span class="dot" id="micDot"></span>Mikrofon: HIBA`;
+          syncMicButtons('denied');
           micStatusText.textContent = 'A böngésző itt nem engedi a mikrofont (nem biztonságos/helyi környezet). Nyisd meg https:// vagy localhost címről!';
           renderPermissionGuide('insecure', 'Unavailable');
           return;
         }
         try {
           ensureAudio();
-          micPowerBtn.disabled = true;
-          micPowerBtn.classList.remove('mic-denied');
-          micPowerBtn.innerHTML = `<span class="dot" id="micDot"></span>Kapcsolódás…`;
+          syncMicButtons('connecting');
           micStatusText.textContent = 'Mikrofon engedély kérése… Kattints az „Engedélyezés / Allow” gombra a böngésző ablakában!';
           const stream = await navigator.mediaDevices.getUserMedia({
             audio: {
@@ -3866,27 +3959,20 @@
           micState.playSynthOnMic = true;
           micSoundBtn.classList.add('active');
           micSoundBtn.textContent = 'Saját hang: BE';
-          micPowerBtn.disabled = false;
-          micPowerBtn.classList.remove('mic-denied');
-          micPowerBtn.classList.add('active');
-          micPowerBtn.innerHTML = `<span class="dot on" id="micDot"></span>Mikrofon: BE`;
+          syncMicButtons('on');
           permGuide.classList.remove('open');
           micStatusText.textContent = 'Mikrofon aktív — figyelem a valódi zongorát.';
           micLoop();
         } catch (err) {
-          micPowerBtn.disabled = false;
-          micPowerBtn.classList.remove('active');
           const errName = err && err.name ? err.name : 'Ismeretlen hiba';
           if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
-            micPowerBtn.classList.add('mic-denied');
-            micPowerBtn.innerHTML = `<span class="dot" id="micDot"></span>Mikrofon: Letiltva`;
+            syncMicButtons('denied');
             const permState = await queryMicPermissionState();
             const extra = permState === 'denied' ? ' (böngészőben tartósan letiltva)' : '';
             micStatusText.textContent = `Mikrofon letiltva (${errName}${extra}). Kövesd az alábbi lépéseket, majd próbáld újra.`;
             renderPermissionGuide('denied', errName);
           } else {
-            micPowerBtn.classList.add('mic-denied');
-            micPowerBtn.innerHTML = `<span class="dot" id="micDot"></span>Mikrofon: HIBA`;
+            syncMicButtons('denied');
             micStatusText.textContent = `Nem sikerült elérni a mikrofont (${errName}). Ellenőrizd a mikrofont és a címet (https:// vagy localhost).`;
             renderPermissionGuide('error', errName);
           }
@@ -3911,8 +3997,7 @@
         micState.polyAnalyser = null;
         micState.polyFreqBuf = null;
         if (micPolyNotes) micPolyNotes.textContent = '—';
-        micPowerBtn.classList.remove('active');
-        micPowerBtn.innerHTML = `<span class="dot" id="micDot"></span>Mikrofon: KI`;
+        syncMicButtons('off');
         micDetectedNote.textContent = '—';
         micFreqDisplay.textContent = '— Hz';
         micCentsDisplay.textContent = '— cent';
@@ -3922,6 +4007,20 @@
       toggleMicBtn.addEventListener('click', () => {
         micBody.classList.toggle('open');
       });
+
+      if (headerMicBtn) {
+        headerMicBtn.addEventListener('click', () => {
+          if (micState.on) stopMic();
+          else startMic();
+        });
+      }
+      if (bannerMicBtn) {
+        bannerMicBtn.addEventListener('click', () => {
+          if (micState.on) stopMic();
+          else startMic();
+        });
+      }
+      syncMicButtons('off');
 
       micPowerBtn.addEventListener('click', () => {
         if (micState.on) stopMic();
