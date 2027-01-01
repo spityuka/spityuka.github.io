@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>37 billentyűs HTML Zongora (C3–C6) — v14</title>
+  <title>37 billentyűs HTML Zongora (C3–C6) — v15</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -959,7 +959,7 @@
   <div class="app">
     <div class="card">
       <div class="header-top">
-        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v14</span></div>
+        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v15</span></div>
         <div class="active-notes" id="activeNotesDisplay">Hang: —</div>
       </div>
 
@@ -1617,13 +1617,13 @@
         if (!voice || !audioCtx) return;
 
         const now = audioCtx.currentTime;
-        const rel = immediate ? 0.03 : (state.sustain ? 1.2 : 0.22);
+        const rel = immediate ? 0.015 : (state.sustain ? 0.45 : 0.045);
 
         voice.master.gain.cancelScheduledValues(now);
         voice.master.gain.setValueAtTime(Math.max(voice.master.gain.value, 0.0001), now);
-        voice.master.gain.exponentialRampToValueAtTime(0.0001, now + rel);
+        voice.master.gain.linearRampToValueAtTime(0.0001, now + rel);
 
-        const stopAt = now + rel + 0.04;
+        const stopAt = now + rel + 0.015;
         try {
           voice.osc1.stop(stopAt);
           voice.osc2.stop(stopAt);
@@ -2930,7 +2930,7 @@
           }
         } else {
           if (micState.playSynthOnMic) {
-            stopTone(noteId, false);
+            stopTone(noteId, !state.sustain);
           }
           const el = pianoKeysEl.querySelector(`[data-note="${noteId}"]`);
           if (el) el.classList.remove('active');
