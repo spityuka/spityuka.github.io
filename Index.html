@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>37 billentyűs HTML Zongora (C3–C6) — v29</title>
+  <title>37 billentyűs HTML Zongora (C3–C6) — v30</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -846,74 +846,94 @@
 
     .drum-pads-container {
       display: none;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 10px;
-      padding: 12px;
+      overflow-x: auto;
+      overflow-y: hidden;
       border-radius: 12px;
       border: 1px solid var(--border);
       background: #020617;
       margin-top: 8px;
-      touch-action: manipulation;
+      touch-action: none;
       user-select: none;
       -webkit-user-select: none;
     }
 
     .drum-pads-container.open {
-      display: grid;
+      display: block;
     }
 
-    @media (max-width: 640px) {
-      .drum-pads-container {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-        padding: 8px;
-      }
+    .drum-keys-track {
+      position: relative;
+      display: flex;
+      height: var(--key-h);
+      margin: 0;
     }
 
-    .drum-pad {
-      min-height: 92px;
-      border-radius: 12px;
-      border: 2px solid var(--border);
-      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-      color: var(--text);
+    .drum-key-white {
+      width: calc(var(--white-w) * 1.36);
+      flex: 0 0 calc(var(--white-w) * 1.36);
+      height: 100%;
+      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 92%, #cbd5e1 100%);
+      border-right: 1px solid #94a3b8;
+      border-radius: 0 0 8px 8px;
+      position: relative;
+      z-index: 1;
       display: flex;
       flex-direction: column;
+      justify-content: flex-end;
       align-items: center;
-      justify-content: center;
+      padding: 0 4px 12px;
       gap: 4px;
-      cursor: pointer;
-      transition: transform 0.05s, box-shadow 0.08s, border-color 0.08s, background 0.08s;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .drum-pad:active, .drum-pad.active {
-      transform: translateY(2px) scale(0.98);
-      border-color: var(--accent);
-      background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
-      box-shadow: 0 0 16px rgba(56, 189, 248, 0.7);
-      color: #fff;
-    }
-
-    .drum-pad-name {
-      font-size: 14px;
-      font-weight: 800;
-      letter-spacing: 0.2px;
-    }
-
-    .drum-pad-kbd {
+      color: #0f172a;
       font-size: 11px;
-      font-weight: 700;
-      color: var(--accent);
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 2px 7px;
+      font-weight: 800;
+      text-align: center;
+      cursor: pointer;
     }
 
-    .drum-pad.active .drum-pad-kbd {
-      color: #fff;
-      border-color: rgba(255,255,255,0.45);
+    .drum-key-white.active {
+      background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 100%);
+      transform: translateY(2px);
+    }
+
+    .drum-key-black {
+      position: absolute;
+      top: 0;
+      width: calc(var(--black-w) * 1.32);
+      height: 62%;
+      background: linear-gradient(180deg, #334155 0%, #0f172a 85%, #020617 100%);
+      border: 1px solid #020617;
+      border-radius: 0 0 7px 7px;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding: 0 2px 10px;
+      gap: 3px;
+      color: #f8fafc;
+      font-size: 9px;
+      font-weight: 800;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
+    }
+
+    .drum-key-black.active {
+      background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+      transform: translateY(2px);
+    }
+
+    .drum-key-kbd {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(15, 23, 42, 0.14);
+    }
+
+    .drum-key-black .drum-key-kbd {
+      background: rgba(56, 189, 248, 0.25);
+      color: #bae6fd;
     }
 
     .hint {
@@ -1054,7 +1074,7 @@
   <div class="app">
     <div class="card">
       <div class="header-top">
-        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v29</span></div>
+        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v30</span></div>
         <div class="active-notes" id="activeNotesDisplay">Hang: —</div>
       </div>
 
@@ -2501,37 +2521,79 @@
         });
       }
 
-      const DRUM_PADS = [
-        { id: 'kick', label: 'Kick (Lábdob)', code: 'KeyZ', keyLabel: 'Z' },
-        { id: 'snare', label: 'Snare (Pergő)', code: 'KeyX', keyLabel: 'X' },
-        { id: 'hihat', label: 'Hi-Hat (Zárt)', code: 'KeyC', keyLabel: 'C' },
-        { id: 'openhat', label: 'Open Hat', code: 'KeyV', keyLabel: 'V' },
-        { id: 'tom1', label: 'Tom 1 (Magas)', code: 'KeyA', keyLabel: 'A' },
-        { id: 'tom2', label: 'Tom 2 (Mély)', code: 'KeyS', keyLabel: 'S' },
-        { id: 'floor_tom', label: 'Floor Tom', code: 'KeyD', keyLabel: 'D' },
-        { id: 'rimshot', label: 'Rimshot (Káva)', code: 'KeyF', keyLabel: 'F' },
-        { id: 'clap', label: 'Clap (Taps)', code: 'KeyQ', keyLabel: 'Q' },
-        { id: 'cowbell', label: 'Cowbell (Kolomp)', code: 'KeyW', keyLabel: 'W' },
-        { id: 'ride', label: 'Ride (Kísérő)', code: 'KeyE', keyLabel: 'E' },
-        { id: 'crash', label: 'Crash (Cintányér)', code: 'KeyR', keyLabel: 'R' }
+      const DRUM_PIANO_KEYS = [
+        // Octave 1 (Z-row): C..B
+        { id: 'kick', label: 'Kick', short: 'Kick', note: 'C', oct: 3, black: false, code: 'KeyZ', keyLabel: 'Z' },
+        { id: 'rimshot', label: 'Rimshot', short: 'Rim', note: 'C#', oct: 3, black: true, code: 'KeyS', keyLabel: 'S' },
+        { id: 'snare', label: 'Snare', short: 'Snare', note: 'D', oct: 3, black: false, code: 'KeyX', keyLabel: 'X' },
+        { id: 'clap', label: 'Clap', short: 'Clap', note: 'D#', oct: 3, black: true, code: 'KeyD', keyLabel: 'D' },
+        { id: 'hihat', label: 'Hi-Hat', short: 'Hat', note: 'E', oct: 3, black: false, code: 'KeyC', keyLabel: 'C' },
+        { id: 'openhat', label: 'Open Hat', short: 'Open', note: 'F', oct: 3, black: false, code: 'KeyV', keyLabel: 'V' },
+        { id: 'cowbell', label: 'Cowbell', short: 'Bell', note: 'F#', oct: 3, black: true, code: 'KeyG', keyLabel: 'G' },
+        { id: 'tom1', label: 'Tom 1', short: 'Tom1', note: 'G', oct: 3, black: false, code: 'KeyB', keyLabel: 'B' },
+        { id: 'ride', label: 'Ride', short: 'Ride', note: 'G#', oct: 3, black: true, code: 'KeyH', keyLabel: 'H' },
+        { id: 'tom2', label: 'Tom 2', short: 'Tom2', note: 'A', oct: 3, black: false, code: 'KeyN', keyLabel: 'N' },
+        { id: 'crash', label: 'Crash', short: 'Crash', note: 'A#', oct: 3, black: true, code: 'KeyJ', keyLabel: 'J' },
+        { id: 'floor_tom', label: 'Floor Tom', short: 'Floor', note: 'B', oct: 3, black: false, code: 'KeyM', keyLabel: 'M' },
+        // Octave 2 (Q-row): C..C (repeat for easy 2-hand drumming)
+        { id: 'kick', label: 'Kick', short: 'Kick', note: 'C', oct: 4, black: false, code: 'KeyQ', keyLabel: 'Q' },
+        { id: 'rimshot', label: 'Rimshot', short: 'Rim', note: 'C#', oct: 4, black: true, code: 'Digit2', keyLabel: '2' },
+        { id: 'snare', label: 'Snare', short: 'Snare', note: 'D', oct: 4, black: false, code: 'KeyW', keyLabel: 'W' },
+        { id: 'clap', label: 'Clap', short: 'Clap', note: 'D#', oct: 4, black: true, code: 'Digit3', keyLabel: '3' },
+        { id: 'hihat', label: 'Hi-Hat', short: 'Hat', note: 'E', oct: 4, black: false, code: 'KeyE', keyLabel: 'E' },
+        { id: 'openhat', label: 'Open Hat', short: 'Open', note: 'F', oct: 4, black: false, code: 'KeyR', keyLabel: 'R' },
+        { id: 'cowbell', label: 'Cowbell', short: 'Bell', note: 'F#', oct: 4, black: true, code: 'Digit5', keyLabel: '5' },
+        { id: 'tom1', label: 'Tom 1', short: 'Tom1', note: 'G', oct: 4, black: false, code: 'KeyT', keyLabel: 'T' },
+        { id: 'ride', label: 'Ride', short: 'Ride', note: 'G#', oct: 4, black: true, code: 'Digit6', keyLabel: '6' },
+        { id: 'tom2', label: 'Tom 2', short: 'Tom2', note: 'A', oct: 4, black: false, code: 'KeyY', keyLabel: 'Y' },
+        { id: 'crash', label: 'Crash', short: 'Crash', note: 'A#', oct: 4, black: true, code: 'Digit7', keyLabel: '7' },
+        { id: 'floor_tom', label: 'Floor Tom', short: 'Floor', note: 'B', oct: 4, black: false, code: 'KeyU', keyLabel: 'U' },
+        { id: 'crash', label: 'Crash', short: 'Crash', note: 'C', oct: 5, black: false, code: 'KeyI', keyLabel: 'I' }
       ];
-      const DRUM_CODE_MAP = Object.fromEntries(DRUM_PADS.map(p => [p.code, p.id]));
+      const DRUM_CODE_MAP = Object.fromEntries(DRUM_PIANO_KEYS.map(p => [p.code, p.id]));
 
       function renderDrumPads() {
         if (!drumPadsContainer) return;
-        drumPadsContainer.innerHTML = '';
-        DRUM_PADS.forEach(pad => {
-          const el = document.createElement('button');
-          el.type = 'button';
-          el.className = 'drum-pad';
-          el.dataset.drum = pad.id;
-          el.innerHTML = `<span class="drum-pad-name">${pad.label}</span><span class="drum-pad-kbd">${pad.keyLabel}</span>`;
-          el.addEventListener('pointerdown', (e) => {
-            e.preventDefault();
-            triggerDrumPad(pad.id);
-          });
-          drumPadsContainer.appendChild(el);
+        const { white: baseW, black: baseB } = getKeyWidths();
+        const whiteW = Math.round(baseW * 1.36);
+        const blackW = Math.round(baseB * 1.32);
+
+        const track = document.createElement('div');
+        track.className = 'drum-keys-track';
+
+        let whiteIdx = 0;
+        const blacks = [];
+
+        DRUM_PIANO_KEYS.forEach(item => {
+          if (!item.black) {
+            const el = document.createElement('div');
+            el.className = 'drum-key-white';
+            el.dataset.drum = item.id;
+            el.innerHTML = `<span>${item.label}</span><span style="font-size:9px;opacity:0.65;">${item.note}${item.oct}</span><span class="drum-key-kbd">${item.keyLabel}</span>`;
+            el.addEventListener('pointerdown', (e) => {
+              e.preventDefault();
+              triggerDrumPad(item.id);
+            });
+            track.appendChild(el);
+            whiteIdx++;
+          } else {
+            const bEl = document.createElement('div');
+            bEl.className = 'drum-key-black';
+            bEl.dataset.drum = item.id;
+            bEl.style.left = `${whiteIdx * whiteW - blackW / 2}px`;
+            bEl.innerHTML = `<span>${item.short}</span><span class="drum-key-kbd">${item.keyLabel}</span>`;
+            bEl.addEventListener('pointerdown', (e) => {
+              e.preventDefault();
+              triggerDrumPad(item.id);
+            });
+            blacks.push(bEl);
+          }
         });
+
+        blacks.forEach(b => track.appendChild(b));
+        track.style.width = `${whiteIdx * whiteW}px`;
+        drumPadsContainer.innerHTML = '';
+        drumPadsContainer.appendChild(track);
       }
 
       function triggerDrumPad(drumId) {
@@ -2553,7 +2615,7 @@
         drumPadsContainer.classList.toggle('open', isDrum);
         if (octJumpGroup) octJumpGroup.style.display = isDrum ? 'none' : 'flex';
         octaveMinimapSlider.parentElement.style.display = isDrum ? 'none' : 'block';
-        visibleRangeDisplay.textContent = isDrum ? 'Dobkészlet (12 pad • fizikai zongora is)' : 'Látható: C3–C6 (37)';
+        visibleRangeDisplay.textContent = isDrum ? 'Dobkészlet (zongora-kiosztás • fizikai zongora is)' : 'Látható: C3–C6 (37)';
       }
 
       modePianoBtn.addEventListener('click', () => setInstrumentMode('piano'));
