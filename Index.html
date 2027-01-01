@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>37 billentyűs HTML Zongora (C3–C6) — v19</title>
+  <title>37 billentyűs HTML Zongora (C3–C6) — v20</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -959,7 +959,7 @@
   <div class="app">
     <div class="card">
       <div class="header-top">
-        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v19</span></div>
+        <div class="title">🎹 Zongora <span style="font-size:12px;color:var(--muted);font-weight:500;">37 billentyű • C3–C6 • v20</span></div>
         <div class="active-notes" id="activeNotesDisplay">Hang: —</div>
       </div>
 
@@ -1464,7 +1464,11 @@
         customHighFreq: null,
         rangeCaptureTarget: null,
         autoGate: true,
-        noiseFloorRms: 0.02
+        noiseFloorRms: 0.02,
+        peakRms: 0,
+        lastNoteOnAt: 0,
+        lastNoteFreq: 0,
+        retriggerHoldFrames: 0
       };
 
       try {
@@ -2895,8 +2899,8 @@
         for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
         rms = Math.sqrt(rms / buf.length);
 
-        const gate = micState.calibrating ? Math.max(0.02, micState.gateRms * 0.5) : micState.gateRms;
-        if (rms < gate) return { freq: -1, rms };
+        const baseGate = micState.calibrating ? Math.max(0.02, micState.gateRms * 0.5) : micState.gateRms;
+        if (rms < baseGate * 0.52) return { freq: -1, rms };
 
         // Trim edges for cleaner autocorrelation
         let r1 = 0;
@@ -2940,6 +2944,10 @@
         }
         const freq = sampleRate / T0;
         if (!Number.isFinite(freq) || freq < 55 || freq > 1600) return { freq: -1, rms };
+        // Frequency-aware gate: low notes need ~0.58x gate, high notes ~1.22x gate
+        const octFactor = Math.min(1.30, Math.max(0.55, 0.55 + Math.log2(Math.max(65, freq) / 130) * 0.25));
+        const effGate = baseGate * octFactor;
+        if (rms < effGate) return { freq: -1, rms };
         return { freq, rms };
       }
 
@@ -3096,6 +3104,20 @@
           micFreqDisplay.textContent = `${freq.toFixed(1)} Hz`;
           micCentsDisplay.textContent = `${info.cents >= 0 ? '+' : ''}${info.cents} cent`;
 
+          // Track peak RMS for the current note and release early when energy drops sharply (prevents long tails on high notes)
+          if (rms > micState.peakRms) micState.peakRms = rms;
+          const nowMs = performance.now();
+          const dropRatio = micState.peakRms > 0 ? (rms / micState.peakRms) : 1;
+          const isTailDecay = micState.lastActiveNote && (nowMs - micState.lastNoteOnAt) > 120 && dropRatio < 0.56;
+
+          if (isTailDecay) {
+            highlightMicKey(micState.lastActiveNote, null, false);
+            micState.lastActiveNote = null;
+            micState.peakRms = rms;
+            micState.stableNote = null;
+            micState.stableCount = 0;
+          }
+
           if (micState.stableNote === info.noteId) {
             micState.stableCount++;
           } else {
@@ -3103,7 +3125,15 @@
             micState.stableCount = 1;
           }
 
-          if (micState.stableCount === 2) {
+          // Detect rapid re-strike of the same note via sudden RMS jump
+          const isRestrike = micState.lastActiveNote === info.noteId &&
+            (nowMs - micState.lastNoteOnAt) > 110 &&
+            rms > Math.max(micState.gateRms * 1.15, micState.peakRms * 0.88) &&
+            micState.retriggerHoldFrames <= 0;
+
+          if (micState.retriggerHoldFrames > 0) micState.retriggerHoldFrames--;
+
+          if (micState.stableCount === 2 || isRestrike) {
             if (micState.rangeCaptureTarget) {
               if (micState.rangeCaptureTarget === 'low') {
                 micState.customLowFreq = Number(freq.toFixed(1));
@@ -3117,11 +3147,20 @@
               updateRangeCalUI();
             } else if (micState.calibrating) {
               handleCalSample(freq, rms);
+            } else if (isRestrike) {
+              highlightMicKey(info.noteId, null, false);
+              micState.lastNoteOnAt = nowMs;
+              micState.peakRms = rms;
+              micState.retriggerHoldFrames = 5;
+              highlightMicKey(info.noteId, info.midi, true);
             } else if (micState.lastActiveNote !== info.noteId) {
               if (micState.lastActiveNote) {
                 highlightMicKey(micState.lastActiveNote, null, false);
               }
               micState.lastActiveNote = info.noteId;
+              micState.lastNoteOnAt = nowMs;
+              micState.peakRms = rms;
+              micState.retriggerHoldFrames = 4;
               highlightMicKey(info.noteId, info.midi, true);
             } else if (reflexState.active && reflexState.targetNoteId === info.noteId && !reflexState.holdingTarget && !reflexState.nextTimer) {
               handleReflexPress(info.noteId);
@@ -3129,10 +3168,11 @@
           }
         } else {
           micState.silenceFrames++;
-          if (micState.silenceFrames > 2) {
+          if (micState.silenceFrames > 1) {
             micState.stableNote = null;
             micState.stableCount = 0;
             micState.calWaitRelease = false;
+            micState.peakRms = 0;
             if (micState.lastActiveNote) {
               highlightMicKey(micState.lastActiveNote, null, false);
               micState.lastActiveNote = null;
